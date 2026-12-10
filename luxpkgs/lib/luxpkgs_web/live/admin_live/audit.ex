@@ -17,6 +17,7 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
       {:ok,
        assign(socket,
          page_title: "Audit log",
+         live: connected?(socket),
          actors: Audit.list_actors(),
          target_types: ~w(admin package release report user),
          ranges: [{"24h", 1}, {"7d", 7}, {"30d", 30}, {"90d", 90}, {"All", nil}]
@@ -324,10 +325,24 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-3 text-sm text-base-content/70">
-            <span class="inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
-              <span class="size-1.5 animate-pulse rounded-full bg-success"></span> Live
+            <span
+              id="audit-connection"
+              phx-hook="ConnectionStatus"
+              data-status={if @live, do: "live", else: "connecting"}
+              role="status"
+              class="connection-status"
+            >
+              <span class="connection-live items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
+                <span class="size-1.5 animate-pulse rounded-full bg-success"></span> Live
+              </span>
+              <span class="connection-connecting items-center gap-1.5 rounded-full border border-base-300 bg-base-200 px-2.5 py-1 text-xs font-medium text-base-content/60">
+                <span class="size-1.5 rounded-full bg-base-content/40"></span> Connecting
+              </span>
+              <span class="connection-offline items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning">
+                <span class="size-1.5 rounded-full bg-warning"></span> Offline
+              </span>
             </span>
-            <span>{length(@events)} loaded</span>
+            <span aria-live="polite">Showing {length(@events)}</span>
           </div>
         </div>
 
@@ -339,6 +354,7 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
             <.link
               :for={{label, days} <- @ranges}
               patch={range_path(@filters, days)}
+              aria-current={if(active_range?(@filters, days), do: "true")}
               class={[
                 "btn btn-xs",
                 if(active_range?(@filters, days), do: "btn-primary", else: "btn-ghost")
@@ -566,6 +582,7 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
                               >{value}</p>
                               <pre
                                 :if={!is_binary(value)}
+                                tabindex="0"
                                 class="overflow-x-auto rounded-box bg-base-300/50 p-2 text-xs"
                                 phx-no-format
                               >{inspect(value, pretty: true)}</pre>

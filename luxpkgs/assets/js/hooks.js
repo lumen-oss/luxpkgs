@@ -78,9 +78,27 @@ const Dialog = {
   },
 };
 
+// Keeps a connection pill honest when the socket drops after first paint.
+const ConnectionStatus = {
+  mounted() {
+    this.update();
+  },
+  disconnected() {
+    this.update();
+  },
+  reconnected() {
+    this.update();
+  },
+  update() {
+    if (!this.liveSocket) return;
+    this.el.dataset.status = this.liveSocket.isConnected() ? "live" : "offline";
+  },
+};
+
 export default Hooks = {
   Typewriter: Typewriter,
   CharacterCounter: CharacterCounter,
   Dialog: Dialog,
   ReleaseNavigation: ReleaseNavigation,
+  ConnectionStatus: ConnectionStatus,
 }
