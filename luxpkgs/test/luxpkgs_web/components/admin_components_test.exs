@@ -1,6 +1,8 @@
 defmodule LuxpkgsWeb.AdminComponentsTest do
   use ExUnit.Case, async: true
 
+  import Phoenix.LiveViewTest
+
   alias LuxpkgsWeb.AdminComponents
 
   test "format_age accepts both timestamp types" do
@@ -19,6 +21,29 @@ defmodule LuxpkgsWeb.AdminComponentsTest do
              "Dec 10, 2026 at 20:14:26 UTC"
 
     assert AdminComponents.format_datetime(nil) == "-"
+  end
+
+  test "empty_state explains the list and offers a way out" do
+    html =
+      render_component(&AdminComponents.empty_state/1,
+        icon: :flag,
+        title: "No reports yet.",
+        hint: "Reports filed by users will show up here."
+      )
+
+    assert html =~ "No reports yet."
+    assert html =~ "Reports filed by users will show up here."
+    refute html =~ "Clear filters"
+
+    html =
+      render_component(&AdminComponents.empty_state/1,
+        icon: :flag,
+        title: "Nothing here",
+        clear: "/admin/reports"
+      )
+
+    assert html =~ ~s(href="/admin/reports")
+    assert html =~ "Clear filters"
   end
 
   test "clean_params drops blanks and form defaults" do
