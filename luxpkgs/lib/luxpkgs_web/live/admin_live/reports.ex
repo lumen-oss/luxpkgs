@@ -198,60 +198,73 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
           </div>
         </div>
 
-        <.form
-          for={%{}}
-          id="admin-reports-filters"
-          phx-change="filter"
-          class="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_10rem_10rem_9rem_9rem_auto]"
+        <.filter_disclosure
+          id="admin-reports-filters-disclosure"
+          count={
+            active_filter_count(@filters, %{
+              status: "open",
+              reason: "all",
+              package: "",
+              from: "",
+              to: ""
+            })
+          }
         >
-          <input
-            type="search"
-            name="package"
-            value={@filters.package}
-            placeholder="Filter by package"
-            aria-label="Filter by package"
-            class="input input-bordered w-full bg-base-100"
-          />
-          <select
-            name="status"
-            aria-label="Filter by status"
-            class="select select-bordered w-full bg-base-100"
+          <.form
+            for={%{}}
+            id="admin-reports-filters"
+            phx-change="filter"
+            class="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_10rem_10rem_9rem_9rem_auto]"
           >
-            <option value="all" selected={@filters.status == "all"}>All statuses</option>
-            <option value="open" selected={@filters.status == "open"}>Open</option>
-            <option value="resolved" selected={@filters.status == "resolved"}>Resolved</option>
-            <option value="dismissed" selected={@filters.status == "dismissed"}>Dismissed</option>
-          </select>
-          <select
-            name="reason"
-            aria-label="Filter by reason"
-            class="select select-bordered w-full bg-base-100"
-          >
-            <option value="all" selected={@filters.reason == "all"}>All reasons</option>
-            <option value="malicious" selected={@filters.reason == "malicious"}>Malicious</option>
-            <option value="spam" selected={@filters.reason == "spam"}>Spam</option>
-            <option value="copyright" selected={@filters.reason == "copyright"}>Copyright</option>
-            <option value="broken" selected={@filters.reason == "broken"}>Broken</option>
-            <option value="other" selected={@filters.reason == "other"}>Other</option>
-          </select>
-          <input
-            type="date"
-            name="from"
-            value={@filters.from}
-            aria-label="Reports from date"
-            class="input input-bordered w-full bg-base-100"
-          />
-          <input
-            type="date"
-            name="to"
-            value={@filters.to}
-            aria-label="Reports to date"
-            class="input input-bordered w-full bg-base-100"
-          />
-          <.link :if={filtered?(@filters)} patch={~p"/admin/reports"} class="btn btn-ghost">
-            <.icon name={:x} type={:outline} class="size-4" /> Clear
-          </.link>
-        </.form>
+            <input
+              type="search"
+              name="package"
+              value={@filters.package}
+              placeholder="Filter by package"
+              aria-label="Filter by package"
+              class="input input-bordered w-full bg-base-100"
+            />
+            <select
+              name="status"
+              aria-label="Filter by status"
+              class="select select-bordered w-full bg-base-100"
+            >
+              <option value="all" selected={@filters.status == "all"}>All statuses</option>
+              <option value="open" selected={@filters.status == "open"}>Open</option>
+              <option value="resolved" selected={@filters.status == "resolved"}>Resolved</option>
+              <option value="dismissed" selected={@filters.status == "dismissed"}>Dismissed</option>
+            </select>
+            <select
+              name="reason"
+              aria-label="Filter by reason"
+              class="select select-bordered w-full bg-base-100"
+            >
+              <option value="all" selected={@filters.reason == "all"}>All reasons</option>
+              <option value="malicious" selected={@filters.reason == "malicious"}>Malicious</option>
+              <option value="spam" selected={@filters.reason == "spam"}>Spam</option>
+              <option value="copyright" selected={@filters.reason == "copyright"}>Copyright</option>
+              <option value="broken" selected={@filters.reason == "broken"}>Broken</option>
+              <option value="other" selected={@filters.reason == "other"}>Other</option>
+            </select>
+            <input
+              type="date"
+              name="from"
+              value={@filters.from}
+              aria-label="Reports from date"
+              class="input input-bordered w-full bg-base-100"
+            />
+            <input
+              type="date"
+              name="to"
+              value={@filters.to}
+              aria-label="Reports to date"
+              class="input input-bordered w-full bg-base-100"
+            />
+            <.link :if={filtered?(@filters)} patch={~p"/admin/reports"} class="btn btn-ghost">
+              <.icon name={:x} type={:outline} class="size-4" /> Clear
+            </.link>
+          </.form>
+        </.filter_disclosure>
 
         <.empty_state
           :if={@reports == []}

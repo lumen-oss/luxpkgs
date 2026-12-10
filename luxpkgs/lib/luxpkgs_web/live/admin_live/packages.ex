@@ -336,57 +336,69 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
           <div class="text-base-content/70">{@total_count} packages</div>
         </div>
 
-        <.form
-          for={%{}}
-          id="admin-packages-filters"
-          phx-change="filter"
-          class="grid gap-3 md:grid-cols-[1fr_9rem_9rem_9rem_auto]"
+        <.filter_disclosure
+          id="admin-packages-filters-disclosure"
+          count={
+            active_filter_count(@filters, %{
+              search: "",
+              status: "all",
+              featured: "all",
+              sort: "updated"
+            })
+          }
         >
-          <input
-            type="search"
-            name="q"
-            value={@filters.search}
-            placeholder="Search name, summary or owner"
-            aria-label="Search packages"
-            class="input input-bordered w-full bg-base-100"
-          />
-          <select
-            name="status"
-            aria-label="Filter by status"
-            class="select select-bordered w-full bg-base-100"
+          <.form
+            for={%{}}
+            id="admin-packages-filters"
+            phx-change="filter"
+            class="grid gap-3 md:grid-cols-[1fr_9rem_9rem_9rem_auto]"
           >
-            <option value="all" selected={@filters.status == "all"}>All statuses</option>
-            <option value="active" selected={@filters.status == "active"}>Active</option>
-            <option value="hidden" selected={@filters.status == "hidden"}>Hidden</option>
-            <option value="removed" selected={@filters.status == "removed"}>Removed</option>
-          </select>
-          <select
-            name="featured"
-            aria-label="Filter by featured"
-            class="select select-bordered w-full bg-base-100"
-          >
-            <option value="all" selected={@filters.featured == "all"}>All packages</option>
-            <option value="true" selected={@filters.featured == "true"}>Featured</option>
-            <option value="false" selected={@filters.featured == "false"}>Not featured</option>
-          </select>
-          <select
-            name="sort"
-            aria-label="Sort packages"
-            class="select select-bordered w-full bg-base-100"
-          >
-            <option value="updated" selected={@filters.sort == "updated"}>
-              Recently updated
-            </option>
-            <option value="name" selected={@filters.sort == "name"}>Name A-Z</option>
-            <option value="downloads" selected={@filters.sort == "downloads"}>
-              Most downloads
-            </option>
-            <option value="releases" selected={@filters.sort == "releases"}>Most releases</option>
-          </select>
-          <.link :if={filtered?(@filters)} patch={~p"/admin/packages"} class="btn btn-ghost">
-            <.icon name={:x} type={:outline} class="size-4" /> Clear
-          </.link>
-        </.form>
+            <input
+              type="search"
+              name="q"
+              value={@filters.search}
+              placeholder="Search name, summary or owner"
+              aria-label="Search packages"
+              class="input input-bordered w-full bg-base-100"
+            />
+            <select
+              name="status"
+              aria-label="Filter by status"
+              class="select select-bordered w-full bg-base-100"
+            >
+              <option value="all" selected={@filters.status == "all"}>All statuses</option>
+              <option value="active" selected={@filters.status == "active"}>Active</option>
+              <option value="hidden" selected={@filters.status == "hidden"}>Hidden</option>
+              <option value="removed" selected={@filters.status == "removed"}>Removed</option>
+            </select>
+            <select
+              name="featured"
+              aria-label="Filter by featured"
+              class="select select-bordered w-full bg-base-100"
+            >
+              <option value="all" selected={@filters.featured == "all"}>All packages</option>
+              <option value="true" selected={@filters.featured == "true"}>Featured</option>
+              <option value="false" selected={@filters.featured == "false"}>Not featured</option>
+            </select>
+            <select
+              name="sort"
+              aria-label="Sort packages"
+              class="select select-bordered w-full bg-base-100"
+            >
+              <option value="updated" selected={@filters.sort == "updated"}>
+                Recently updated
+              </option>
+              <option value="name" selected={@filters.sort == "name"}>Name A-Z</option>
+              <option value="downloads" selected={@filters.sort == "downloads"}>
+                Most downloads
+              </option>
+              <option value="releases" selected={@filters.sort == "releases"}>Most releases</option>
+            </select>
+            <.link :if={filtered?(@filters)} patch={~p"/admin/packages"} class="btn btn-ghost">
+              <.icon name={:x} type={:outline} class="size-4" /> Clear
+            </.link>
+          </.form>
+        </.filter_disclosure>
 
         <.empty_state
           :if={@packages == []}

@@ -463,3 +463,18 @@
   user-select: none;
   font-variant-numeric: tabular-nums;
 }
+
+/* Admin mobile touch targets sit in the utilities layer so they beat daisyUI's field sizes. */
+@layer utilities {
+  @media (max-width: 47.9375rem) {
+    #admin-main :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+      min-height: 2.75rem;
+      font-size: 1rem;
+    }
+
+    #admin-main .menu :is(li > a, li > button),
+    #admin-main .btn {
+      min-height: 2.75rem;
+    }
+  }
+}

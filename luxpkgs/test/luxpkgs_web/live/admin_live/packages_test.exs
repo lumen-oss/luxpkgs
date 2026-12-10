@@ -54,6 +54,14 @@ defmodule LuxpkgsWeb.AdminLive.PackagesTest do
 
     assert html =~ "No packages yet."
     assert html =~ "phx-page-loading:opacity-0"
+
+    refute has_element?(lv, "#admin-packages-filters-disclosure summary .badge")
+
+    lv
+    |> form("#admin-packages-filters", q: "nothing_matches")
+    |> render_change()
+
+    assert has_element?(lv, "#admin-packages-filters-disclosure summary .badge", "1")
     refute html =~ "Clear filters"
 
     html =

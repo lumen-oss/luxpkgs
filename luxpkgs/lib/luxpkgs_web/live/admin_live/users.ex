@@ -113,55 +113,67 @@ defmodule LuxpkgsWeb.AdminLive.Users do
           <div class="text-base-content/70">{@total_count} users</div>
         </div>
 
-        <.form
-          for={%{}}
-          id="admin-users-filters"
-          phx-change="filter"
-          class="grid gap-3 md:grid-cols-[1fr_10rem_10rem_auto_auto]"
+        <.filter_disclosure
+          id="admin-users-filters-disclosure"
+          count={
+            active_filter_count(@filters, %{
+              search: "",
+              status: "all",
+              role: "all",
+              include_deleted: false
+            })
+          }
         >
-          <input
-            type="search"
-            name="q"
-            value={@filters.search}
-            placeholder="Search username, email or name"
-            aria-label="Search users"
-            class="input input-bordered w-full bg-base-100"
-          />
-          <select
-            name="status"
-            aria-label="Filter by status"
-            class="select select-bordered w-full bg-base-100"
+          <.form
+            for={%{}}
+            id="admin-users-filters"
+            phx-change="filter"
+            class="grid gap-3 md:grid-cols-[1fr_10rem_10rem_auto_auto]"
           >
-            <option value="all" selected={@filters.status == "all"}>All statuses</option>
-            <option value="active" selected={@filters.status == "active"}>Active</option>
-            <option value="suspended" selected={@filters.status == "suspended"}>
-              Suspended
-            </option>
-          </select>
-          <select
-            name="role"
-            aria-label="Filter by admin role"
-            class="select select-bordered w-full bg-base-100"
-          >
-            <option value="all" selected={@filters.role == "all"}>All roles</option>
-            <option value="admin" selected={@filters.role == "admin"}>Admin</option>
-            <option value="moderator" selected={@filters.role == "moderator"}>Moderator</option>
-            <option value="none" selected={@filters.role == "none"}>No admin role</option>
-          </select>
-          <label class="label cursor-pointer justify-start gap-2">
             <input
-              type="checkbox"
-              name="include_deleted"
-              value="true"
-              checked={@filters.include_deleted}
-              class="checkbox checkbox-sm"
+              type="search"
+              name="q"
+              value={@filters.search}
+              placeholder="Search username, email or name"
+              aria-label="Search users"
+              class="input input-bordered w-full bg-base-100"
             />
-            <span class="label-text">Include deleted</span>
-          </label>
-          <.link :if={filtered?(@filters)} patch={~p"/admin/users"} class="btn btn-ghost">
-            <.icon name={:x} type={:outline} class="size-4" /> Clear
-          </.link>
-        </.form>
+            <select
+              name="status"
+              aria-label="Filter by status"
+              class="select select-bordered w-full bg-base-100"
+            >
+              <option value="all" selected={@filters.status == "all"}>All statuses</option>
+              <option value="active" selected={@filters.status == "active"}>Active</option>
+              <option value="suspended" selected={@filters.status == "suspended"}>
+                Suspended
+              </option>
+            </select>
+            <select
+              name="role"
+              aria-label="Filter by admin role"
+              class="select select-bordered w-full bg-base-100"
+            >
+              <option value="all" selected={@filters.role == "all"}>All roles</option>
+              <option value="admin" selected={@filters.role == "admin"}>Admin</option>
+              <option value="moderator" selected={@filters.role == "moderator"}>Moderator</option>
+              <option value="none" selected={@filters.role == "none"}>No admin role</option>
+            </select>
+            <label class="label cursor-pointer justify-start gap-2">
+              <input
+                type="checkbox"
+                name="include_deleted"
+                value="true"
+                checked={@filters.include_deleted}
+                class="checkbox checkbox-sm"
+              />
+              <span class="label-text">Include deleted</span>
+            </label>
+            <.link :if={filtered?(@filters)} patch={~p"/admin/users"} class="btn btn-ghost">
+              <.icon name={:x} type={:outline} class="size-4" /> Clear
+            </.link>
+          </.form>
+        </.filter_disclosure>
 
         <.empty_state
           :if={@users == []}

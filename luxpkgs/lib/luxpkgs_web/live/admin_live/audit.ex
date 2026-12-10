@@ -349,100 +349,115 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
             </.link>
           </div>
 
-          <.form for={%{}} id="admin-audit-filters" phx-change="filter" class="space-y-3">
-            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_10rem_14rem_auto]">
-              <input
-                type="search"
-                name="q"
-                value={@filters.q}
-                placeholder="Search actor, action, target, note..."
-                aria-label="Search audit events"
-                phx-debounce="300"
-                class="input input-bordered w-full bg-base-100"
-              />
-              <select
-                name="type"
-                aria-label="Filter by type"
-                class="select select-bordered w-full bg-base-100"
-              >
-                <option value="all" selected={@filters.type == "all"}>All types</option>
-                <option
-                  :for={type <- Event.types()}
-                  value={type}
-                  selected={@filters.type == to_string(type)}
+          <.filter_disclosure
+            id="admin-audit-filters-disclosure"
+            count={
+              active_filter_count(@filters, %{
+                q: "",
+                type: "all",
+                action: "all",
+                actor: "",
+                target_type: "all",
+                from: "",
+                to: ""
+              })
+            }
+          >
+            <.form for={%{}} id="admin-audit-filters" phx-change="filter" class="space-y-3">
+              <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_10rem_14rem_auto]">
+                <input
+                  type="search"
+                  name="q"
+                  value={@filters.q}
+                  placeholder="Search actor, action, target, note..."
+                  aria-label="Search audit events"
+                  phx-debounce="300"
+                  class="input input-bordered w-full bg-base-100"
+                />
+                <select
+                  name="type"
+                  aria-label="Filter by type"
+                  class="select select-bordered w-full bg-base-100"
                 >
-                  {type_name(type)}
-                </option>
-              </select>
-              <select
-                name="action"
-                aria-label="Filter by action"
-                class="select select-bordered w-full bg-base-100"
-              >
-                <option value="all" selected={@filters.action == "all"}>All actions</option>
-                <optgroup :for={group <- Catalog.groups()} label={group.label}>
+                  <option value="all" selected={@filters.type == "all"}>All types</option>
                   <option
-                    :for={action <- group.actions}
-                    value={action.action}
-                    selected={@filters.action == action.action}
+                    :for={type <- Event.types()}
+                    value={type}
+                    selected={@filters.type == to_string(type)}
                   >
-                    {action.label}
+                    {type_name(type)}
                   </option>
-                </optgroup>
-              </select>
-              <.link
-                :if={filtered?(@filters)}
-                patch={~p"/admin/audit"}
-                class="btn btn-ghost"
-              >
-                <.icon name={:x} type={:outline} class="size-4" /> Clear
-              </.link>
-            </div>
-
-            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_10rem_9rem_9rem]">
-              <input
-                type="text"
-                name="actor"
-                value={@filters.actor}
-                placeholder="Filter by actor"
-                aria-label="Filter by actor"
-                list="audit-actors"
-                phx-debounce="300"
-                class="input input-bordered w-full bg-base-100"
-              />
-              <datalist id="audit-actors">
-                <option :for={actor <- @actors} value={actor}>{actor}</option>
-              </datalist>
-              <select
-                name="target_type"
-                aria-label="Filter by target type"
-                class="select select-bordered w-full bg-base-100"
-              >
-                <option value="all" selected={@filters.target_type == "all"}>All targets</option>
-                <option
-                  :for={target_type <- @target_types}
-                  value={target_type}
-                  selected={@filters.target_type == target_type}
+                </select>
+                <select
+                  name="action"
+                  aria-label="Filter by action"
+                  class="select select-bordered w-full bg-base-100"
                 >
-                  {String.capitalize(target_type)}
-                </option>
-              </select>
-              <input
-                type="date"
-                name="from"
-                value={@filters.from}
-                aria-label="From date"
-                class="input input-bordered w-full bg-base-100"
-              />
-              <input
-                type="date"
-                name="to"
-                value={@filters.to}
-                aria-label="To date"
-                class="input input-bordered w-full bg-base-100"
-              />
-            </div>
-          </.form>
+                  <option value="all" selected={@filters.action == "all"}>All actions</option>
+                  <optgroup :for={group <- Catalog.groups()} label={group.label}>
+                    <option
+                      :for={action <- group.actions}
+                      value={action.action}
+                      selected={@filters.action == action.action}
+                    >
+                      {action.label}
+                    </option>
+                  </optgroup>
+                </select>
+                <.link
+                  :if={filtered?(@filters)}
+                  patch={~p"/admin/audit"}
+                  class="btn btn-ghost"
+                >
+                  <.icon name={:x} type={:outline} class="size-4" /> Clear
+                </.link>
+              </div>
+
+              <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_10rem_9rem_9rem]">
+                <input
+                  type="text"
+                  name="actor"
+                  value={@filters.actor}
+                  placeholder="Filter by actor"
+                  aria-label="Filter by actor"
+                  list="audit-actors"
+                  phx-debounce="300"
+                  class="input input-bordered w-full bg-base-100"
+                />
+                <datalist id="audit-actors">
+                  <option :for={actor <- @actors} value={actor}>{actor}</option>
+                </datalist>
+                <select
+                  name="target_type"
+                  aria-label="Filter by target type"
+                  class="select select-bordered w-full bg-base-100"
+                >
+                  <option value="all" selected={@filters.target_type == "all"}>All targets</option>
+                  <option
+                    :for={target_type <- @target_types}
+                    value={target_type}
+                    selected={@filters.target_type == target_type}
+                  >
+                    {String.capitalize(target_type)}
+                  </option>
+                </select>
+                <input
+                  type="date"
+                  name="from"
+                  value={@filters.from}
+                  aria-label="From date"
+                  class="input input-bordered w-full bg-base-100"
+                />
+                <input
+                  type="date"
+                  name="to"
+                  value={@filters.to}
+                  aria-label="To date"
+                  class="input input-bordered w-full bg-base-100"
+                />
+              </div>
+            </.form>
+          </.filter_disclosure>
         </div>
 
         <.empty_state

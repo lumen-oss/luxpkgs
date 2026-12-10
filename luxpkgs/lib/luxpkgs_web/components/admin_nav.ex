@@ -26,6 +26,25 @@ defmodule LuxpkgsWeb.AdminNav do
         <.icon name={item.icon} type={:outline} class={icon_class(@variant)} />
         <span class={label_class(@variant)}>{item.label}</span>
       </.link>
+      <.link
+        :if={@variant == :dock}
+        navigate="/"
+        class={item_class(:dock, :site, @active)}
+        aria-current={if(:site == @active, do: "page", else: nil)}
+      >
+        <.icon name={:arrow_left} type={:outline} class={icon_class(:dock)} />
+        <span class={label_class(:dock)}>Site</span>
+      </.link>
+      <div :if={@variant == :sidebar} class="mt-auto border-t border-base-300 pt-2">
+        <.link
+          navigate="/"
+          class={item_class(:sidebar, :site, @active)}
+          aria-current={if(:site == @active, do: "page", else: nil)}
+        >
+          <.icon name={:arrow_left} type={:outline} class={icon_class(:sidebar)} />
+          <span>Site</span>
+        </.link>
+      </div>
     </nav>
     """
   end
@@ -66,13 +85,9 @@ defmodule LuxpkgsWeb.AdminNav do
         path: "/admin/audit",
         icon: :file_text,
         permission: :view_audit
-      },
-      %{key: :site, label: "Site", path: "/", icon: :arrow_left, permission: nil}
+      }
     ]
-    |> Enum.filter(fn
-      %{permission: nil} -> true
-      %{permission: permission} -> Permissions.can?(current_admin, permission)
-    end)
+    |> Enum.filter(&Permissions.can?(current_admin, &1.permission))
   end
 
   defp nav_class(:sidebar), do: "menu w-full flex-1 gap-1 p-4"
