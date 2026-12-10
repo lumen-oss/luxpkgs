@@ -51,23 +51,37 @@ defmodule Luxpkgs.Moderation do
   end
 
   @doc """
-  Lists reports, oldest first.
+  Lists reports, oldest first. The queue stops at 100 rows.
   """
   def list_reports(opts \\ []) do
+    opts
+    |> reports_query()
+    |> order_by([report], asc: report.inserted_at, asc: report.id)
+    |> preload([:package, :reporter])
+    # shortcut: the queue is capped at 100 rows, add pagination when the open queue outgrows it
+    |> limit(100)
+    |> Repo.all()
+  end
+
+  @doc """
+  Counts reports matching the same filters as `list_reports/1`.
+  """
+  def count_reports(opts \\ []) do
+    opts
+    |> reports_query()
+    |> Repo.aggregate(:count, :id)
+  end
+
+  defp reports_query(opts) do
     from(report in Report,
       join: package in assoc(report, :package),
-      as: :package,
-      order_by: [asc: report.inserted_at, asc: report.id],
-      preload: [:package, :reporter]
+      as: :package
     )
     |> filter_status(Keyword.get(opts, :status, "open"))
     |> filter_reason(Keyword.get(opts, :reason))
     |> filter_package(Keyword.get(opts, :package))
     |> filter_from(Keyword.get(opts, :from))
     |> filter_to(Keyword.get(opts, :to))
-    # shortcut: the queue is capped at 100 rows, add pagination when the open queue outgrows it
-    |> limit(100)
-    |> Repo.all()
   end
 
   @doc """
