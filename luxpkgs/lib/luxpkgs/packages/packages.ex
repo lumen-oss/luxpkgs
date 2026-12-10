@@ -155,6 +155,7 @@ defmodule Luxpkgs.Packages do
             packages: count(p.id),
             active_packages: filter(count(p.id), p.status == :active),
             hidden_packages: filter(count(p.id), p.status == :hidden),
+            removed_packages: filter(count(p.id), p.status == :removed),
             featured_packages: filter(count(p.id), not is_nil(p.featured_at))
           }
       )

@@ -479,6 +479,31 @@ defmodule Luxpkgs.PackagesTest do
     end
   end
 
+  describe "admin_stats/0" do
+    import Luxpkgs.AccountsFixtures, only: [user_scope_fixture: 0]
+    import Luxpkgs.PackagesFixtures
+
+    test "counts packages by status and sums releases" do
+      scope = user_scope_fixture()
+      package_fixture(scope)
+      package_fixture(scope, %{name: "stats_hidden"}) |> set_status!(:hidden)
+
+      package =
+        package_fixture(scope, %{name: "stats_removed"}) |> set_status!(:removed)
+
+      release_fixture(scope, package)
+
+      stats = Packages.admin_stats()
+
+      assert stats.packages == 3
+      assert stats.active_packages == 1
+      assert stats.hidden_packages == 1
+      assert stats.removed_packages == 1
+      assert stats.releases == 1
+      assert stats.downloads == 0
+    end
+  end
+
   describe "transfer_package/3" do
     import Luxpkgs.AccountsFixtures
     import Luxpkgs.AdminFixtures
