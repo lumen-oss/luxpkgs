@@ -95,10 +95,27 @@ const ConnectionStatus = {
   },
 };
 
+const UndoToast = {
+  mounted() {
+    this.startTimer();
+  },
+  updated() {
+    this.startTimer();
+  },
+  destroyed() {
+    clearTimeout(this.timer);
+  },
+  startTimer() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.pushEvent("dismiss_undo", {}), 8000);
+  },
+};
+
 export default Hooks = {
   Typewriter: Typewriter,
   CharacterCounter: CharacterCounter,
   Dialog: Dialog,
   ReleaseNavigation: ReleaseNavigation,
   ConnectionStatus: ConnectionStatus,
+  UndoToast: UndoToast,
 }

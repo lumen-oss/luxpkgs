@@ -296,14 +296,20 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
       current_admin={@current_admin}
       active={:packages}
     >
-      <div :if={@undo} id="package-undo" class="toast toast-bottom toast-end z-50" role="status">
-        <div class="alert alert-info">
+      <div
+        :if={@undo}
+        id="package-undo"
+        phx-hook="UndoToast"
+        class="toast toast-bottom toast-end z-50 max-md:bottom-24"
+        role="status"
+      >
+        <div class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 pl-4 text-sm shadow-lg">
           <span>{@undo.label}</span>
           <button
             type="button"
             phx-click={@undo.event}
             phx-value-id={@undo.package_id}
-            class="btn btn-sm"
+            class="btn btn-sm btn-primary"
             phx-disable-with="Working..."
           >
             {@undo.button}
