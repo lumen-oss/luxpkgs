@@ -26,7 +26,7 @@ defmodule LuxpkgsWeb.ConfirmModal do
       phx-hook="Dialog"
       aria-labelledby={"#{@id}-title"}
     >
-      <div class="modal-box">
+      <div class="modal-box whitespace-normal">
         <h3 id={"#{@id}-title"} class="text-lg font-bold text-base-content">
           {@title}
         </h3>
