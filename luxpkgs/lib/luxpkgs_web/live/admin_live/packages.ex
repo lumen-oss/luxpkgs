@@ -1,6 +1,8 @@
 defmodule LuxpkgsWeb.AdminLive.Packages do
   use LuxpkgsWeb, :live_view
 
+  import LuxpkgsWeb.AdminComponents
+
   alias Luxpkgs.Admin.Permissions
   alias Luxpkgs.Packages
   alias LuxpkgsWeb.AdminAuth
@@ -35,14 +37,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
 
   @impl true
   def handle_event("filter", params, socket) do
-    clean =
-      params
-      |> Map.take(["q", "status", "featured"])
-      |> Enum.reject(fn {key, value} ->
-        value in [nil, ""] or (key == "status" and value == "all") or
-          (key == "featured" and value == "all")
-      end)
-      |> Map.new()
+    clean = clean_params(params, %{"q" => "", "status" => "all", "featured" => "all"})
 
     {:noreply, push_patch(socket, to: ~p"/admin/packages?#{clean}")}
   end
@@ -97,27 +92,6 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
       featured: filters.featured,
       page: filters.page
     )
-  end
-
-  defp parse_page(page) do
-    case Integer.parse(to_string(page || "")) do
-      {number, _rest} when number > 0 -> number
-      _ -> 1
-    end
-  end
-
-  defp page_path(params, page) do
-    "/admin/packages?" <> URI.encode_query(Map.put(params, "page", page))
-  end
-
-  defp status_badge(:active), do: "badge badge-success badge-sm md:badge-md"
-  defp status_badge(:hidden), do: "badge badge-warning badge-sm md:badge-md"
-  defp status_badge(:removed), do: "badge badge-error badge-sm md:badge-md"
-
-  defp format_date(nil), do: "-"
-
-  defp format_date(date) do
-    Calendar.strftime(date, "%Y-%m-%d - %H:%M %Z")
   end
 
   defp downloads(package) do
@@ -294,7 +268,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
 
         <p
           :if={@packages == []}
-          class="rounded-box border border-base-300 bg-base-100 p-8 text-center text-sm text-base-content/70"
+          class="panel p-8 text-center text-sm text-base-content/70"
         >
           No packages match these filters.
         </p>
@@ -303,7 +277,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
           <article
             :for={package <- @packages}
             id={"package-card-#{package.id}"}
-            class="rounded-box border border-base-300 bg-base-100 p-4"
+            class="panel p-4"
           >
             <div class="flex flex-col justify-between gap-2">
               <div class="flex items-center justify-between">
@@ -352,7 +326,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
 
         <div
           :if={@packages != []}
-          class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 md:block"
+          class="hidden overflow-x-auto panel md:block"
         >
           <table class="table table-pin-cols table-pin-rows">
             <thead>
@@ -401,33 +375,12 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
           </table>
         </div>
 
-        <div :if={@total_pages > 1} class="flex flex-wrap items-center justify-between gap-3">
-          <span class="text-sm text-base-content/70">
-            Page {@page} of {@total_pages}
-          </span>
-          <div class="join">
-            <.link
-              :if={@page > 1}
-              patch={page_path(@params, @page - 1)}
-              class="btn btn-sm join-item"
-            >
-              <.icon name={:chevron_left} type={:outline} class="size-4" /> Previous
-            </.link>
-            <span :if={@page == 1} class="btn btn-sm join-item btn-disabled">
-              <.icon name={:chevron_left} type={:outline} class="size-4" /> Previous
-            </span>
-            <.link
-              :if={@page < @total_pages}
-              patch={page_path(@params, @page + 1)}
-              class="btn btn-sm join-item"
-            >
-              Next <.icon name={:chevron_right} type={:outline} class="size-4" />
-            </.link>
-            <span :if={@page >= @total_pages} class="btn btn-sm join-item btn-disabled">
-              Next <.icon name={:chevron_right} type={:outline} class="size-4" />
-            </span>
-          </div>
-        </div>
+        <.admin_pagination
+          page={@page}
+          total_pages={@total_pages}
+          params={@params}
+          path={~p"/admin/packages"}
+        />
       </div>
     </Layouts.admin>
     """

@@ -3,6 +3,8 @@ defmodule LuxpkgsWeb.AdminLive.Package do
 
   require Logger
 
+  import LuxpkgsWeb.AdminComponents
+
   alias Luxpkgs.Accounts
   alias Luxpkgs.Admin.PackageSource
   alias Luxpkgs.Admin.Permissions
@@ -241,13 +243,6 @@ defmodule LuxpkgsWeb.AdminLive.Package do
   defp error_label(:unreadable), do: "The source file could not be read."
   defp error_label(_reason), do: "The source file is missing."
 
-  defp status_badge(:active), do: "badge badge-success badge-sm md:badge-md"
-  defp status_badge(:hidden), do: "badge badge-warning badge-sm md:badge-md"
-  defp status_badge(:removed), do: "badge badge-error badge-sm md:badge-md"
-
-  defp format_date(nil), do: "-"
-  defp format_date(date), do: Calendar.strftime(date, "%Y-%m-%d - %H:%M %Z")
-
   defp selected_index(package, release) do
     Enum.find_index(package.releases, &(&1.id == release.id)) || 0
   end
@@ -262,7 +257,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
       active={:packages}
     >
       <%= if @not_found do %>
-        <div class="rounded-box border border-base-300 bg-base-100 p-10 text-center">
+        <div class="panel p-10 text-center">
           <h1 class="text-xl font-semibold">Package not found</h1>
           <p class="mt-2 text-base-content/70">This package no longer exists.</p>
           <.link navigate={~p"/admin/packages"} class="btn btn-sm mt-6">Back to packages</.link>
@@ -429,7 +424,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                 <label
                   :for={user <- @owner_results}
                   id={"owner-option-#{user.id}"}
-                  class="flex cursor-pointer items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 text-sm"
+                  class="flex cursor-pointer items-center gap-3 panel p-3 text-sm"
                 >
                   <input
                     type="radio"
@@ -457,7 +452,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
           </section>
 
           <div class="grid gap-6 lg:grid-cols-2">
-            <section class="order-2 rounded-box border border-base-300 bg-base-100 lg:order-1">
+            <section class="order-2 panel lg:order-1">
               <header class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 p-4">
                 <div class="flex items-center gap-2">
                   <h2 class="font-semibold">Source</h2>
@@ -519,7 +514,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
             </section>
 
             <section class="order-1 space-y-6 lg:order-2">
-              <div class="rounded-box border border-base-300 bg-base-100 p-4">
+              <div class="panel p-4">
                 <h2 class="font-semibold">Package</h2>
                 <dl class="mt-4 grid grid-cols-1 gap-y-2 text-sm sm:grid-cols-[8rem_1fr] sm:gap-y-3">
                   <dt class="text-base-content/70">Owner</dt>
@@ -544,7 +539,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                 </dl>
               </div>
 
-              <div class="rounded-box border border-base-300 bg-base-100 p-4">
+              <div class="panel p-4">
                 <h2 class="font-semibold">Summary</h2>
                 <p class="mt-2 text-sm text-base-content/80">{@package.summary || "No summary"}</p>
                 <div class="divider"></div>
