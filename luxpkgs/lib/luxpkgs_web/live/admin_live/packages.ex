@@ -10,7 +10,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
   @impl true
   def mount(_params, _session, socket) do
     if Permissions.can?(socket.assigns.current_admin, :view_packages) do
-      {:ok, assign(socket, :page_title, "Packages")}
+      {:ok, assign(socket, page_title: "Packages", undo: nil)}
     else
       {:ok,
        socket
@@ -25,6 +25,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
       search: String.trim(params["q"] || ""),
       status: params["status"] || "all",
       featured: params["featured"] || "all",
+      sort: params["sort"] || "updated",
       page: parse_page(params["page"])
     }
 
@@ -32,12 +33,19 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
      socket
      |> assign(load_packages(filters))
      |> assign(:filters, filters)
-     |> assign(:params, params)}
+     |> assign(:params, params)
+     |> assign(:undo, nil)}
   end
 
   @impl true
   def handle_event("filter", params, socket) do
-    clean = clean_params(params, %{"q" => "", "status" => "all", "featured" => "all"})
+    clean =
+      clean_params(params, %{
+        "q" => "",
+        "status" => "all",
+        "featured" => "all",
+        "sort" => "updated"
+      })
 
     {:noreply, push_patch(socket, to: ~p"/admin/packages?#{clean}")}
   end
@@ -54,10 +62,17 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
 
       case moderate(action, socket.assigns.current_admin, package) do
         {:ok, _package} ->
-          {:noreply,
-           socket
-           |> put_flash(:info, success_message(action, package))
-           |> assign(load_packages(socket.assigns.filters))}
+          socket = assign(socket, load_packages(socket.assigns.filters))
+
+          case undo_for(action, package) do
+            nil ->
+              socket = assign(socket, :undo, nil)
+
+              {:noreply, put_flash(socket, :info, success_message(action, package))}
+
+            undo ->
+              {:noreply, assign(socket, :undo, undo)}
+          end
 
         {:error, :insufficient_permissions} ->
           {:noreply, put_flash(socket, :error, "You do not have permission to do that.")}
@@ -66,6 +81,10 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
           {:noreply, put_flash(socket, :error, "Could not update the package.")}
       end
     end
+  end
+
+  def handle_event("dismiss_undo", _params, socket) do
+    {:noreply, assign(socket, :undo, nil)}
   end
 
   defp moderate("hide", admin, package), do: Packages.hide_package(admin, package)
@@ -85,11 +104,41 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
   defp success_message("feature", package), do: "Featured #{package.name}."
   defp success_message("unfeature", package), do: "Unfeatured #{package.name}."
 
+  defp undo_for("hide", package) do
+    %{
+      package_id: package.id,
+      event: "unhide",
+      button: "Unhide",
+      label: "Hidden #{package.name}."
+    }
+  end
+
+  defp undo_for("feature", package) do
+    %{
+      package_id: package.id,
+      event: "unfeature",
+      button: "Unfeature",
+      label: "Featured #{package.name}."
+    }
+  end
+
+  defp undo_for("unfeature", package) do
+    %{
+      package_id: package.id,
+      event: "feature",
+      button: "Feature",
+      label: "Unfeatured #{package.name}."
+    }
+  end
+
+  defp undo_for(_action, _package), do: nil
+
   defp load_packages(filters) do
     Packages.list_packages_admin(
       search: filters.search,
       status: filters.status,
       featured: filters.featured,
+      sort: filters.sort,
       page: filters.page
     )
   end
@@ -99,7 +148,8 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
   end
 
   defp filtered?(filters) do
-    filters.search != "" or filters.status != "all" or filters.featured != "all"
+    filters.search != "" or filters.status != "all" or filters.featured != "all" or
+      filters.sort != "updated"
   end
 
   attr :package, :map, required: true
@@ -107,51 +157,114 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
   attr :dom_scope, :string, required: true
 
   defp package_actions(assigns) do
+    assigns =
+      assign(assigns,
+        menu_id: "package_menu_#{assigns.dom_scope}_#{assigns.package.id}",
+        modal_id: "remove_package_modal_#{assigns.dom_scope}_#{assigns.package.id}"
+      )
+
     ~H"""
-    <div class="max-md:w-full flex max-md:flex-wrap justify-end gap-2">
+    <div class="dropdown dropdown-end">
       <button
-        :if={
+        type="button"
+        popovertarget={@menu_id}
+        style={"anchor-name: --#{@menu_id}"}
+        class="btn btn-ghost btn-sm btn-square max-md:size-11"
+        aria-label={"Actions for #{@package.name}"}
+        aria-haspopup="menu"
+      >
+        <.icon name={:dots_vertical} type={:outline} class="size-5" />
+      </button>
+      <ul
+        popover
+        id={@menu_id}
+        style={"position: fixed; margin: 0; position-anchor: --#{@menu_id}; position-area: bottom span-left;"}
+        class="dropdown-content menu rounded-box z-50 w-56 bg-base-100 p-2 shadow"
+      >
+        <li :if={
           @package.status in [:active, :removed] and
             Permissions.can?(@current_admin, :hide_package)
-        }
-        phx-click="hide"
-        phx-value-id={@package.id}
-        aria-label={"Hide #{@package.name}"}
-        class="btn btn-warning btn-sm max-md:btn-block"
-      >
-        <.icon name={:eye_off} type={:outline} class="size-4" /> Hide
-      </button>
-      <button
-        :if={
+        }>
+          <button
+            type="button"
+            phx-click="hide"
+            phx-value-id={@package.id}
+            onclick={"#{@menu_id}.hidePopover()"}
+          >
+            <.icon name={:eye_off} type={:outline} class="size-4" /> Hide
+          </button>
+        </li>
+        <li :if={
           @package.status == :hidden and
             Permissions.can?(@current_admin, :unhide_package)
-        }
-        phx-click="unhide"
-        phx-value-id={@package.id}
-        aria-label={"Unhide #{@package.name}"}
-        class="btn btn-success btn-sm max-md:btn-block"
-      >
-        <.icon name={:eye} type={:outline} class="size-4" /> Unhide
-      </button>
-      <button
-        :if={
+        }>
+          <button
+            type="button"
+            phx-click="unhide"
+            phx-value-id={@package.id}
+            onclick={"#{@menu_id}.hidePopover()"}
+          >
+            <.icon name={:eye} type={:outline} class="size-4" /> Unhide
+          </button>
+        </li>
+        <li :if={
           @package.status in [:active, :hidden] and
             Permissions.can?(@current_admin, :remove_package)
-        }
-        onclick={"remove_package_modal_#{@dom_scope}_#{@package.id}.showModal()"}
-        aria-label={"Remove #{@package.name}"}
-        aria-haspopup="dialog"
-        class="btn btn-error btn-sm max-md:btn-block"
-      >
-        <.icon name={:trash} type={:outline} class="size-4" /> Remove
-      </button>
+        }>
+          <button
+            type="button"
+            onclick={"#{@modal_id}.showModal(); #{@menu_id}.hidePopover()"}
+            aria-haspopup="dialog"
+            class="text-error"
+          >
+            <.icon name={:trash} type={:outline} class="size-4" /> Remove
+          </button>
+        </li>
+        <li :if={
+          @package.status == :removed and
+            Permissions.can?(@current_admin, :restore_package)
+        }>
+          <button
+            type="button"
+            phx-click="restore"
+            phx-value-id={@package.id}
+            onclick={"#{@menu_id}.hidePopover()"}
+          >
+            <.icon name={:restore} type={:outline} class="size-4" /> Restore
+          </button>
+        </li>
+        <li :if={
+          @package.status != :removed and
+            is_nil(@package.featured_at) and
+            Permissions.can?(@current_admin, :feature_package)
+        }>
+          <button
+            type="button"
+            phx-click="feature"
+            phx-value-id={@package.id}
+            onclick={"#{@menu_id}.hidePopover()"}
+          >
+            <.icon name={:star} type={:outline} class="size-4" /> Feature
+          </button>
+        </li>
+        <li :if={@package.featured_at && Permissions.can?(@current_admin, :feature_package)}>
+          <button
+            type="button"
+            phx-click="unfeature"
+            phx-value-id={@package.id}
+            onclick={"#{@menu_id}.hidePopover()"}
+          >
+            <.icon name={:star_off} type={:outline} class="size-4" /> Unfeature
+          </button>
+        </li>
+      </ul>
 
       <.confirm_modal
         :if={
           @package.status in [:active, :hidden] and
             Permissions.can?(@current_admin, :remove_package)
         }
-        id={"remove_package_modal_#{@dom_scope}_#{@package.id}"}
+        id={@modal_id}
         title={"Remove #{@package.name}?"}
       >
         <p class="text-sm text-base-content/80">
@@ -162,7 +275,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
             type="button"
             phx-click="remove"
             phx-value-id={@package.id}
-            onclick={"remove_package_modal_#{@dom_scope}_#{@package.id}.close()"}
+            onclick={"#{@modal_id}.close()"}
             phx-disable-with="Removing..."
             class="btn btn-error"
           >
@@ -170,40 +283,6 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
           </button>
         </:confirm>
       </.confirm_modal>
-      <button
-        :if={
-          @package.status == :removed and
-            Permissions.can?(@current_admin, :restore_package)
-        }
-        phx-click="restore"
-        phx-value-id={@package.id}
-        aria-label={"Restore #{@package.name}"}
-        class="btn btn-success btn-sm max-md:btn-block"
-      >
-        <.icon name={:restore} type={:outline} class="size-4" /> Restore
-      </button>
-      <button
-        :if={
-          @package.status != :removed and
-            is_nil(@package.featured_at) and
-            Permissions.can?(@current_admin, :feature_package)
-        }
-        phx-click="feature"
-        phx-value-id={@package.id}
-        aria-label={"Feature #{@package.name}"}
-        class="btn btn-primary btn-sm max-md:btn-block"
-      >
-        <.icon name={:star} type={:outline} class="size-4" /> Feature
-      </button>
-      <button
-        :if={@package.featured_at && Permissions.can?(@current_admin, :feature_package)}
-        phx-click="unfeature"
-        phx-value-id={@package.id}
-        aria-label={"Unfeature #{@package.name}"}
-        class="btn btn-ghost btn-sm max-md:btn-block"
-      >
-        <.icon name={:star_off} type={:outline} class="size-4" /> Unfeature
-      </button>
     </div>
     """
   end
@@ -217,6 +296,29 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
       current_admin={@current_admin}
       active={:packages}
     >
+      <div :if={@undo} id="package-undo" class="toast toast-bottom toast-end z-50" role="status">
+        <div class="alert alert-info">
+          <span>{@undo.label}</span>
+          <button
+            type="button"
+            phx-click={@undo.event}
+            phx-value-id={@undo.package_id}
+            class="btn btn-sm"
+            phx-disable-with="Working..."
+          >
+            {@undo.button}
+          </button>
+          <button
+            type="button"
+            phx-click="dismiss_undo"
+            class="btn btn-ghost btn-sm btn-square"
+            aria-label="Dismiss"
+          >
+            <.icon name={:x} type={:outline} class="size-4" />
+          </button>
+        </div>
+      </div>
+
       <div class="space-y-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -232,7 +334,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
           for={%{}}
           id="admin-packages-filters"
           phx-change="filter"
-          class="grid gap-3 md:grid-cols-[1fr_10rem_10rem_auto]"
+          class="grid gap-3 md:grid-cols-[1fr_9rem_9rem_9rem_auto]"
         >
           <input
             type="search"
@@ -261,6 +363,20 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
             <option value="true" selected={@filters.featured == "true"}>Featured</option>
             <option value="false" selected={@filters.featured == "false"}>Not featured</option>
           </select>
+          <select
+            name="sort"
+            aria-label="Sort packages"
+            class="select select-bordered w-full bg-base-100"
+          >
+            <option value="updated" selected={@filters.sort == "updated"}>
+              Recently updated
+            </option>
+            <option value="name" selected={@filters.sort == "name"}>Name A-Z</option>
+            <option value="downloads" selected={@filters.sort == "downloads"}>
+              Most downloads
+            </option>
+            <option value="releases" selected={@filters.sort == "releases"}>Most releases</option>
+          </select>
           <.link :if={filtered?(@filters)} patch={~p"/admin/packages"} class="btn btn-ghost">
             <.icon name={:x} type={:outline} class="size-4" /> Clear
           </.link>
@@ -277,50 +393,55 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
           <article
             :for={package <- @packages}
             id={"package-card-#{package.id}"}
-            class="panel p-4"
+            class="panel p-4 transition-colors hover:border-base-content/25"
           >
-            <div class="flex flex-col justify-between gap-2">
-              <div class="flex items-center justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
                 <.link
                   navigate={~p"/admin/packages/#{package.id}"}
                   class="font-semibold link link-hover"
                 >
                   {package.name}
                 </.link>
-                <div class="flex justify-end gap-2">
-                  <span :if={package.featured_at} class="badge badge-primary badge-sm">
-                    Featured
-                  </span>
-                  <span class={status_badge(package.status)}>{package.status}</span>
-                </div>
+                <p class="mt-1 line-clamp-2 text-sm text-base-content/70">
+                  {package.summary}
+                </p>
               </div>
-              <p class="mt-1 line-clamp-2 text-sm text-base-content/70">
-                {package.summary}
-              </p>
+              <div class="flex shrink-0 items-center gap-2">
+                <span :if={package.featured_at} class="badge badge-primary badge-sm">
+                  Featured
+                </span>
+                <span
+                  :if={package.status == :active}
+                  class="flex items-center gap-1.5 text-xs text-base-content/60"
+                >
+                  <span class="size-2 rounded-full bg-success" aria-hidden="true"></span> Active
+                </span>
+                <span :if={package.status != :active} class={status_badge(package.status)}>
+                  {package.status}
+                </span>
+                <.package_actions package={package} current_admin={@current_admin} dom_scope="card" />
+              </div>
             </div>
 
-            <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-base-content/70">
               <div>
-                <dt class="font-semibold text-sm">Owner</dt>
+                <dt class="font-medium text-base-content">Owner</dt>
                 <dd class="truncate">{package.user.username}</dd>
               </div>
               <div>
-                <dt class="font-semibold text-sm">Releases</dt>
+                <dt class="font-medium text-base-content">Releases</dt>
                 <dd>{length(package.releases)}</dd>
               </div>
               <div>
-                <dt class="font-semibold text-sm">Downloads</dt>
+                <dt class="font-medium text-base-content">Downloads</dt>
                 <dd>{format_count(downloads(package))}</dd>
               </div>
               <div>
-                <dt class="font-semibold text-sm">Updated</dt>
-                <dd>{format_date(package.updated_at)}</dd>
+                <dt class="font-medium text-base-content">Updated</dt>
+                <dd class="whitespace-nowrap">{format_date(package.updated_at)}</dd>
               </div>
             </dl>
-
-            <div class="mt-4 flex flex-wrap items-center gap-2">
-              <.package_actions package={package} current_admin={@current_admin} dom_scope="card" />
-            </div>
           </article>
         </div>
 
@@ -338,11 +459,15 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
                 <th>Releases</th>
                 <th>Downloads</th>
                 <th>Updated</th>
-                <th></th>
+                <th><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
-              <tr :for={package <- @packages} id={"package-row-#{package.id}"}>
+              <tr
+                :for={package <- @packages}
+                id={"package-row-#{package.id}"}
+                class="transition-colors hover:bg-base-200/60 focus-within:bg-base-200/60"
+              >
                 <td>
                   <.link
                     navigate={~p"/admin/packages/#{package.id}"}
@@ -356,7 +481,10 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
                 </td>
                 <td>{package.user.username}</td>
                 <td>
-                  <span class={status_badge(package.status)}>{package.status}</span>
+                  <span :if={package.status != :active} class={status_badge(package.status)}>
+                    {package.status}
+                  </span>
+                  <span :if={package.status == :active} class="sr-only">Active</span>
                 </td>
                 <td>
                   <span :if={package.featured_at} class="badge badge-primary">
