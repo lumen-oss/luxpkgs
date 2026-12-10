@@ -178,5 +178,8 @@ defmodule Luxpkgs.ModerationTest do
 
     assert Moderation.list_reports(from: Date.utc_today(), to: Date.utc_today())
            |> Enum.map(& &1.id) == [first.id, second.id]
+
+    assert Moderation.count_reports() == 2
+    assert Moderation.count_reports(reason: "broken") == 1
   end
 end

@@ -53,6 +53,8 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
     assert :binary.match(html, "first_reported") < :binary.match(html, "second_reported")
     assert html =~ ~s(id="report-#{first.id}")
     assert html =~ ~s(id="report-#{second.id}")
+    assert html =~ ~s(id="report-count")
+    assert html =~ "2 reports"
   end
 
   test "filters reports by reason and package", %{conn: conn} do
