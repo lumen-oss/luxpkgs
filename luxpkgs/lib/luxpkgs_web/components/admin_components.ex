@@ -66,6 +66,34 @@ defmodule LuxpkgsWeb.AdminComponents do
     """
   end
 
+  attr :id, :string, required: true
+  attr :count, :integer, required: true
+  slot :inner_block, required: true
+
+  @doc """
+  Keeps the filter form collapsed on phones while the active count stays visible.
+  """
+  def filter_disclosure(assigns) do
+    ~H"""
+    <details id={@id} class="admin-filters" phx-hook="ResponsiveDetails">
+      <summary class="mb-3 flex w-fit cursor-pointer list-none items-center gap-2 rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-sm font-medium md:hidden [&::-webkit-details-marker]:hidden">
+        <.icon name={:adjustments_horizontal} type={:outline} class="size-4" /> Filters
+        <span :if={@count > 0} class="badge badge-sm badge-primary">{@count}</span>
+      </summary>
+      {render_slot(@inner_block)}
+    </details>
+    """
+  end
+
+  @doc """
+  Counts the filters that differ from the form defaults.
+  """
+  def active_filter_count(filters, defaults) do
+    Enum.count(defaults, fn {key, default} ->
+      Map.get(filters, key) not in [nil, "", default]
+    end)
+  end
+
   defp page_path(path, params, page) do
     path <> "?" <> URI.encode_query(Map.put(params, "page", page))
   end
