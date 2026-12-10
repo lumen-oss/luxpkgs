@@ -163,12 +163,17 @@ defmodule LuxpkgsWeb.AdminLive.Users do
           </.link>
         </.form>
 
-        <p
+        <.empty_state
           :if={@users == []}
-          class="panel p-8 text-center text-sm text-base-content/70"
-        >
-          No users match these filters.
-        </p>
+          icon={:friends}
+          title={if filtered?(@filters), do: "No users match these filters.", else: "No users yet."}
+          hint={
+            if filtered?(@filters),
+              do: "Try a different search or clear the filters.",
+              else: "Users appear here after they sign in."
+          }
+          clear={if filtered?(@filters), do: ~p"/admin/users"}
+        />
 
         <div :if={@users != []} class="space-y-3 md:hidden">
           <article

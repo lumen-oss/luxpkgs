@@ -445,25 +445,17 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
           </.form>
         </div>
 
-        <div
+        <.empty_state
           :if={@events == []}
-          class="rounded-box border border-dashed border-base-300 bg-base-100 p-8 text-center"
-        >
-          <div class="mx-auto flex size-10 items-center justify-center rounded-full bg-base-200 text-base-content/50">
-            <.icon name={:file_text} type={:outline} class="size-5" />
-          </div>
-          <h2 class="mt-3 text-lg font-semibold">
-            {if filtered?(@filters),
+          icon={:file_text}
+          title={
+            if filtered?(@filters),
               do: "No audit events match these filters.",
-              else: "No audit events recorded yet."}
-          </h2>
-          <p :if={filtered?(@filters)} class="mt-1 text-sm text-base-content/70">
-            Try a wider date range or clear a filter.
-          </p>
-          <.link :if={filtered?(@filters)} patch={~p"/admin/audit"} class="btn btn-sm mt-4">
-            Clear filters
-          </.link>
-        </div>
+              else: "No audit events recorded yet."
+          }
+          hint={if filtered?(@filters), do: "Try a wider date range or clear a filter."}
+          clear={if filtered?(@filters), do: ~p"/admin/audit"}
+        />
 
         <div :if={@events != []} class="space-y-6">
           <section :for={{date, events} <- @groups} class="space-y-3">

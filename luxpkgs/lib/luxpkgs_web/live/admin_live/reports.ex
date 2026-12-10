@@ -253,12 +253,19 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
           </.link>
         </.form>
 
-        <p
+        <.empty_state
           :if={@reports == []}
-          class="panel p-8 text-center text-sm text-base-content/70"
-        >
-          No reports match these filters.
-        </p>
+          icon={:flag}
+          title={
+            if filtered?(@filters), do: "No reports match these filters.", else: "No reports yet."
+          }
+          hint={
+            if filtered?(@filters),
+              do: "Try a different search or clear the filters.",
+              else: "Reports filed by users will show up here."
+          }
+          clear={if filtered?(@filters), do: ~p"/admin/reports"}
+        />
 
         <div :if={@reports != []} class="space-y-4">
           <article
@@ -315,6 +322,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
                   }
                   phx-click="hide_package"
                   phx-value-id={report.id}
+                  phx-disable-with="Hiding..."
                   class="btn btn-sm btn-warning"
                 >
                   <.icon name={:eye_off} type={:outline} class="size-4" /> Hide package
@@ -369,13 +377,31 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
                   class="textarea textarea-bordered w-full bg-base-100"
                 ></textarea>
                 <div class="flex flex-wrap gap-2">
-                  <button type="submit" name="action" value="resolve" class="btn btn-sm btn-success">
+                  <button
+                    type="submit"
+                    name="action"
+                    value="resolve"
+                    phx-disable-with="Resolving..."
+                    class="btn btn-sm btn-success"
+                  >
                     Resolve
                   </button>
-                  <button type="submit" name="action" value="dismiss" class="btn btn-sm">
+                  <button
+                    type="submit"
+                    name="action"
+                    value="dismiss"
+                    phx-disable-with="Dismissing..."
+                    class="btn btn-sm"
+                  >
                     Dismiss
                   </button>
-                  <button type="submit" name="action" value="warn" class="btn btn-sm btn-ghost">
+                  <button
+                    type="submit"
+                    name="action"
+                    value="warn"
+                    phx-disable-with="Warning..."
+                    class="btn btn-sm btn-ghost"
+                  >
                     Warn
                   </button>
                 </div>

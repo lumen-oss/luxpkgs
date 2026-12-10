@@ -388,12 +388,19 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
           </.link>
         </.form>
 
-        <p
+        <.empty_state
           :if={@packages == []}
-          class="panel p-8 text-center text-sm text-base-content/70"
-        >
-          No packages match these filters.
-        </p>
+          icon={:package}
+          title={
+            if filtered?(@filters), do: "No packages match these filters.", else: "No packages yet."
+          }
+          hint={
+            if filtered?(@filters),
+              do: "Try a different search or clear the filters.",
+              else: "Published packages will show up here."
+          }
+          clear={if filtered?(@filters), do: ~p"/admin/packages"}
+        />
 
         <div :if={@packages != []} class="space-y-3 md:hidden">
           <article

@@ -49,6 +49,22 @@ defmodule LuxpkgsWeb.AdminLive.PackagesTest do
     assert has_element?(lv, "a[aria-current='page'][href='/admin/packages']")
   end
 
+  test "shows an empty state for no packages and for a filter that matches nothing", %{conn: conn} do
+    {:ok, lv, html} = live(admin_conn(conn, :moderator), ~p"/admin/packages")
+
+    assert html =~ "No packages yet."
+    assert html =~ "phx-page-loading:opacity-0"
+    refute html =~ "Clear filters"
+
+    html =
+      lv
+      |> form("#admin-packages-filters", q: "nothing_matches")
+      |> render_change()
+
+    assert html =~ "No packages match these filters."
+    assert has_element?(lv, "a[href='/admin/packages']", "Clear filters")
+  end
+
   test "filters by status and owner search", %{conn: conn} do
     owner = user_fixture()
     scope = user_scope_fixture(owner)

@@ -271,6 +271,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
               <:confirm>
                 <button
                   type="submit"
+                  phx-disable-with="Suspending..."
                   class="btn btn-error"
                   disabled={@current_admin.user_id == @user.id}
                 >
@@ -283,6 +284,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
               :if={User.suspended?(@user)}
               type="button"
               phx-click="unsuspend"
+              phx-disable-with="Unsuspending..."
               class="btn btn-primary btn-sm mt-3"
             >
               Unsuspend user

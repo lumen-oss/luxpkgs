@@ -43,6 +43,29 @@ defmodule LuxpkgsWeb.AdminComponents do
     """
   end
 
+  attr :icon, :atom, required: true
+  attr :title, :string, required: true
+  attr :hint, :string, default: nil
+  attr :clear, :string, default: nil
+
+  @doc """
+  Explains an empty list, and offers a way out when filters caused it.
+  """
+  def empty_state(assigns) do
+    ~H"""
+    <div class="rounded-box border border-dashed border-base-300 bg-base-100 p-8 text-center">
+      <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-base-200 text-base-content/50">
+        <.icon name={@icon} type={:outline} class="size-6" />
+      </div>
+      <h2 class="mt-3 text-lg font-semibold">{@title}</h2>
+      <p :if={@hint} class="mt-1 text-sm text-base-content/70">{@hint}</p>
+      <.link :if={@clear} patch={@clear} class="btn btn-sm mt-4">
+        Clear filters
+      </.link>
+    </div>
+    """
+  end
+
   defp page_path(path, params, page) do
     path <> "?" <> URI.encode_query(Map.put(params, "page", page))
   end
