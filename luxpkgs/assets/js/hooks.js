@@ -95,6 +95,20 @@ const ConnectionStatus = {
   },
 };
 
+const ResponsiveDetails = {
+  mounted() {
+    this.mq = window.matchMedia("(min-width: 768px)");
+    this.sync = () => {
+      if (this.mq.matches) this.el.open = true;
+    };
+    this.sync();
+    this.mq.addEventListener("change", this.sync);
+  },
+  destroyed() {
+    this.mq.removeEventListener("change", this.sync);
+  },
+};
+
 const UndoToast = {
   mounted() {
     this.startTimer();
@@ -118,4 +132,5 @@ export default Hooks = {
   ReleaseNavigation: ReleaseNavigation,
   ConnectionStatus: ConnectionStatus,
   UndoToast: UndoToast,
+  ResponsiveDetails: ResponsiveDetails,
 }
