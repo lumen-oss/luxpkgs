@@ -464,8 +464,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Admin mobile touch targets sit in the utilities layer so they beat daisyUI's field sizes. */
+/* daisyUI drops the popover hiding rule from the vendored build, so closed menus stayed painted. */
 @layer utilities {
+  .dropdown [popover]:not(:popover-open) {
+    display: none;
+  }
+
+  /* Admin mobile touch targets sit in the utilities layer so they beat daisyUI's field sizes. */
   @media (max-width: 47.9375rem) {
     #admin-main :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
       min-height: 2.75rem;

@@ -61,9 +61,9 @@
                 {@package.summary || "No description available"}
               </p>
 
-              <% homepage = safe_url(@metadata["homepage"]) %>
-              <% issues = safe_url(@metadata["issues_url"]) %>
-              <% labels = labels(@metadata) %>
+              <% homepage = Metadata.url(@metadata["homepage"]) %>
+              <% issues = Metadata.url(@metadata["issues_url"]) %>
+              <% labels = Metadata.labels(@metadata) %>
 
               <div
                 :if={homepage || issues || labels != []}
@@ -286,13 +286,9 @@
                 Package Overview
               </h3>
               <div class="space-y-3 lg:space-y-4">
-                <% lua = lua_requirement(@metadata) %>
-                <% platforms =
-                  @metadata["platforms"]
-                  |> List.wrap()
-                  |> Enum.filter(&is_binary/1)
-                  |> Enum.reject(&String.starts_with?(&1, "!")) %>
-                <% build = build_label(@metadata["build_type"]) %>
+                <% lua = Metadata.lua(@metadata) %>
+                <% platforms = Metadata.platforms(@metadata) %>
+                <% build = Metadata.build(@metadata) %>
                 <div class="flex justify-between items-center">
                   <span class="text-sm lg:text-base text-base-content/70">Total Downloads</span>
                   <span class="font-semibold text-base lg:text-lg text-base-content">
@@ -326,7 +322,7 @@
                 >
                   <span class="text-sm lg:text-base text-base-content/70">Platforms</span>
                   <span class="font-medium text-sm lg:text-base text-base-content text-right">
-                    {Enum.map_join(platforms, ", ", &platform_label/1)}
+                    {Enum.join(platforms, ", ")}
                   </span>
                 </div>
                 <div :if={build} class="flex justify-between items-center gap-3">
