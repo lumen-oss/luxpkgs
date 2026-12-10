@@ -32,7 +32,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
      socket
      |> assign(:filters, filters)
      |> assign(:params, params)
-     |> assign(:reports, load_reports(filters))}
+     |> assign(load_reports(filters))}
   end
 
   @impl true
@@ -135,17 +135,19 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
     {:noreply,
      socket
      |> put_flash(level, message)
-     |> assign(:reports, load_reports(socket.assigns.filters))}
+     |> assign(load_reports(socket.assigns.filters))}
   end
 
   defp load_reports(filters) do
-    Moderation.list_reports(
+    opts = [
       status: filters.status,
       reason: filters.reason,
       package: filters.package,
       from: parse_date(filters.from),
       to: parse_date(filters.to)
-    )
+    ]
+
+    [reports: Moderation.list_reports(opts), report_total: Moderation.count_reports(opts)]
   end
 
   defp parse_date(""), do: nil
@@ -173,6 +175,9 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
   defp status_badge(:resolved), do: "badge badge-success"
   defp status_badge(:dismissed), do: "badge badge-ghost"
 
+  defp report_count(1), do: "1 report"
+  defp report_count(total), do: "#{total} reports"
+
   defp format_age(nil), do: "unknown"
 
   defp format_age(datetime) do
@@ -196,11 +201,16 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
       active={:reports}
     >
       <div class="space-y-6">
-        <div>
-          <h1 class="text-2xl font-bold">Reports</h1>
-          <p class="text-base-content/70">
-            Review package reports. Oldest open reports appear first.
-          </p>
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-bold">Reports</h1>
+            <p class="text-base-content/70">
+              Review package reports. Oldest open reports appear first.
+            </p>
+          </div>
+          <div id="report-count" class="text-base-content/70">
+            {report_count(@report_total)}
+          </div>
         </div>
 
         <.form
@@ -388,6 +398,10 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
             <% end %>
           </article>
         </div>
+
+        <p :if={@report_total > length(@reports)} class="text-sm text-base-content/70">
+          Showing the oldest {length(@reports)} of {@report_total} reports. Narrow the filters to see the rest.
+        </p>
       </div>
     </Layouts.admin>
     """
