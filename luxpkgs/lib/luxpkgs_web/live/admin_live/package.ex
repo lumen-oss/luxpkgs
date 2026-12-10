@@ -292,6 +292,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                 }
                 phx-click="moderate"
                 phx-value-action="hide"
+                phx-disable-with="Hiding..."
                 class="btn btn-sm btn-warning"
               >
                 <.icon name={:eye_off} type={:outline} class="size-4" /> Hide
@@ -303,6 +304,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                 }
                 phx-click="moderate"
                 phx-value-action="unhide"
+                phx-disable-with="Unhiding..."
                 class="btn btn-sm btn-success"
               >
                 <.icon name={:eye} type={:outline} class="size-4" /> Unhide
@@ -334,6 +336,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                     type="button"
                     phx-click="moderate"
                     phx-value-action="remove"
+                    phx-disable-with="Removing..."
                     onclick="remove_package_modal.close()"
                     class="btn btn-error"
                   >
@@ -348,6 +351,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                 }
                 phx-click="moderate"
                 phx-value-action="restore"
+                phx-disable-with="Restoring..."
                 class="btn btn-sm btn-success"
               >
                 <.icon name={:restore} type={:outline} class="size-4" /> Restore
@@ -360,6 +364,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                 }
                 phx-click="moderate"
                 phx-value-action="feature"
+                phx-disable-with="Featuring..."
                 class="btn btn-sm btn-primary"
               >
                 <.icon name={:star} type={:outline} class="size-4" /> Feature
@@ -368,6 +373,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                 :if={@package.featured_at && Permissions.can?(@current_admin, :feature_package)}
                 phx-click="moderate"
                 phx-value-action="unfeature"
+                phx-disable-with="Unfeaturing..."
                 class="btn btn-sm btn-ghost"
               >
                 <.icon name={:star_off} type={:outline} class="size-4" /> Unfeature
@@ -443,6 +449,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
               <button
                 type="submit"
                 id="transfer-submit"
+                phx-disable-with="Transferring..."
                 disabled={is_nil(@selected_owner_id)}
                 class="btn btn-sm btn-primary"
               >
