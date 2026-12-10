@@ -1,6 +1,8 @@
 defmodule LuxpkgsWeb.AdminLive.Dashboard do
   use LuxpkgsWeb, :live_view
 
+  import LuxpkgsWeb.AdminComponents
+
   alias Luxpkgs.Accounts
   alias Luxpkgs.Admin
   alias Luxpkgs.Admin.Permissions
@@ -95,7 +97,7 @@ defmodule LuxpkgsWeb.AdminLive.Dashboard do
         <div>
           <section
             :if={@can_view_audit}
-            class="rounded-box border border-base-300 bg-base-100"
+            class="panel"
           >
             <header class="flex items-center justify-between gap-3 border-b border-base-300 p-4">
               <div>
@@ -138,7 +140,7 @@ defmodule LuxpkgsWeb.AdminLive.Dashboard do
 
   defp stat_card(assigns) do
     ~H"""
-    <div id={@id} class="rounded-box border border-base-300 bg-base-100 p-4">
+    <div id={@id} class="panel p-4">
       <div class="flex flex-col items-start justify-between">
         <div class="flex items-start justify-between w-full">
           <p class="text-lg md:text-xl font-semibold text-base-content">{@label}</p>
@@ -157,7 +159,4 @@ defmodule LuxpkgsWeb.AdminLive.Dashboard do
 
   defp admin_detail(1), do: "1 active admin"
   defp admin_detail(count), do: "#{count} active admins"
-
-  defp format_datetime(nil), do: "-"
-  defp format_datetime(datetime), do: Calendar.strftime(datetime, "%H:%M %Z, %a, %B %d, %Y")
 end

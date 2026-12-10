@@ -81,6 +81,10 @@
     @apply mx-auto w-full px-4 sm:px-6 lg:px-8;
   }
 
+  .panel {
+    @apply rounded-box border border-base-300 bg-base-100;
+  }
+
   .connection-status > span {
     display: none;
   }
