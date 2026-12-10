@@ -1,6 +1,8 @@
 defmodule LuxpkgsWeb.AdminLive.Audit do
   use LuxpkgsWeb, :live_view
 
+  import LuxpkgsWeb.AdminComponents
+
   alias Luxpkgs.Admin.Permissions
   alias Luxpkgs.Audit
   alias Luxpkgs.Audit.Catalog
@@ -45,15 +47,15 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
   @impl true
   def handle_event("filter", params, socket) do
     clean =
-      params
-      |> Map.take(~w(q type action actor target_type from to))
-      |> Enum.reject(fn {key, value} ->
-        value in [nil, ""] or
-          (key == "type" and value == "all") or
-          (key == "action" and value == "all") or
-          (key == "target_type" and value == "all")
-      end)
-      |> Map.new()
+      clean_params(params, %{
+        "q" => "",
+        "type" => "all",
+        "action" => "all",
+        "actor" => "",
+        "target_type" => "all",
+        "from" => "",
+        "to" => ""
+      })
 
     {:noreply, push_patch(socket, to: ~p"/admin/audit?#{clean}")}
   end
@@ -201,23 +203,6 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
     params = filters |> Map.put(:actor, actor) |> query_params()
     ~p"/admin/audit?#{params}"
   end
-
-  defp format_age(nil), do: "unknown"
-
-  defp format_age(datetime) do
-    seconds = max(DateTime.diff(DateTime.utc_now(), datetime, :second), 0)
-
-    cond do
-      seconds < 60 -> "just now"
-      seconds < 3_600 -> "#{div(seconds, 60)}m ago"
-      seconds < 86_400 -> "#{div(seconds, 3_600)}h ago"
-      seconds < 604_800 -> "#{div(seconds, 86_400)}d ago"
-      true -> Calendar.strftime(datetime, "%b %d")
-    end
-  end
-
-  defp format_datetime(nil), do: "-"
-  defp format_datetime(datetime), do: Calendar.strftime(datetime, "%b %d, %Y at %H:%M:%S UTC")
 
   defp day_label(date) do
     today = Date.utc_today()
@@ -496,7 +481,7 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
                   ]}>
                     <.icon name={type_icon(event.type)} type={:outline} class="size-4" />
                   </span>
-                  <article class="rounded-box border border-base-300 bg-base-100 p-4">
+                  <article class="panel p-4">
                     <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                         <span class={type_badge(event.type)}>{type_label(event.type)}</span>

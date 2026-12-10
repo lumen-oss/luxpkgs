@@ -1,6 +1,8 @@
 defmodule LuxpkgsWeb.AdminLive.User do
   use LuxpkgsWeb, :live_view
 
+  import LuxpkgsWeb.AdminComponents
+
   alias Luxpkgs.Accounts
   alias Luxpkgs.Accounts.User
   alias Luxpkgs.Admin.Permissions
@@ -103,16 +105,6 @@ defmodule LuxpkgsWeb.AdminLive.User do
     end
   end
 
-  defp format_date(nil), do: "-"
-
-  defp format_date(date) do
-    Calendar.strftime(date, "%Y-%m-%d - %H:%M %Z")
-  end
-
-  defp status_badge(:active), do: "badge badge-success badge-sm"
-  defp status_badge(:hidden), do: "badge badge-warning badge-sm"
-  defp status_badge(:removed), do: "badge badge-error badge-sm"
-
   defp admin_label(%User{admin: nil}), do: "No admin role"
 
   defp admin_label(%User{admin: %{active: true, role: role}}) do
@@ -148,7 +140,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
     >
       <div
         :if={@not_found}
-        class="mx-auto max-w-lg rounded-box border border-base-300 bg-base-100 p-8 text-center"
+        class="mx-auto max-w-lg panel p-8 text-center"
       >
         <h1 class="text-xl font-bold">User not found</h1>
         <p class="mt-2 text-base-content/70">
@@ -182,22 +174,22 @@ defmodule LuxpkgsWeb.AdminLive.User do
         </div>
 
         <div class="grid gap-4 md:grid-cols-3">
-          <div class="rounded-box border border-base-300 bg-base-100 p-4">
+          <div class="panel p-4">
             <p class="text-sm text-base-content/70">Packages</p>
             <p class="text-2xl font-bold">{format_count(@stats.package_count)}</p>
           </div>
-          <div class="rounded-box border border-base-300 bg-base-100 p-4">
+          <div class="panel p-4">
             <p class="text-sm text-base-content/70">Total downloads</p>
             <p class="text-2xl font-bold">{format_count(@stats.download_count)}</p>
           </div>
-          <div class="rounded-box border border-base-300 bg-base-100 p-4">
+          <div class="panel p-4">
             <p class="text-sm text-base-content/70">Reports filed</p>
             <p class="text-2xl font-bold">{format_count(@report_count)}</p>
           </div>
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
-          <section class="rounded-box border border-base-300 bg-base-100 p-4">
+          <section class="panel p-4">
             <h2 class="text-lg font-semibold">Profile</h2>
             <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div>
@@ -223,7 +215,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
             </dl>
           </section>
 
-          <section class="rounded-box border border-base-300 bg-base-100 p-4">
+          <section class="panel p-4">
             <h2 class="text-lg font-semibold">Suspension</h2>
             <dl :if={User.suspended?(@user)} class="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div>
@@ -298,7 +290,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
           </section>
         </div>
 
-        <section class="rounded-box border border-base-300 bg-base-100">
+        <section class="panel">
           <div class="border-b border-base-300 p-4">
             <h2 class="text-lg font-semibold">Packages</h2>
           </div>
@@ -338,7 +330,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
           </div>
         </section>
 
-        <section class="rounded-box border border-base-300 bg-base-100">
+        <section class="panel">
           <div class="border-b border-base-300 p-4">
             <h2 class="text-lg font-semibold">Audit events</h2>
           </div>

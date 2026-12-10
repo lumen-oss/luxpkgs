@@ -1,6 +1,8 @@
 defmodule LuxpkgsWeb.AdminLive.Reports do
   use LuxpkgsWeb, :live_view
 
+  import LuxpkgsWeb.AdminComponents
+
   alias Luxpkgs.Admin.Permissions
   alias Luxpkgs.Moderation
   alias Luxpkgs.Packages
@@ -38,13 +40,13 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
   @impl true
   def handle_event("filter", params, socket) do
     clean =
-      params
-      |> Map.take(["status", "reason", "package", "from", "to"])
-      |> Enum.reject(fn {key, value} ->
-        value in [nil, ""] or (key == "status" and value == "open") or
-          (key == "reason" and value == "all")
-      end)
-      |> Map.new()
+      clean_params(params, %{
+        "status" => "open",
+        "reason" => "all",
+        "package" => "",
+        "from" => "",
+        "to" => ""
+      })
 
     {:noreply, push_patch(socket, to: ~p"/admin/reports?#{clean}")}
   end
@@ -171,25 +173,8 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
 
   defp reason_label(reason), do: reason |> to_string() |> String.capitalize()
 
-  defp status_badge(:open), do: "badge badge-warning"
-  defp status_badge(:resolved), do: "badge badge-success"
-  defp status_badge(:dismissed), do: "badge badge-ghost"
-
   defp report_count(1), do: "1 report"
   defp report_count(total), do: "#{total} reports"
-
-  defp format_age(nil), do: "unknown"
-
-  defp format_age(datetime) do
-    seconds = max(NaiveDateTime.diff(NaiveDateTime.utc_now(), datetime), 0)
-
-    cond do
-      seconds < 60 -> "just now"
-      seconds < 3_600 -> "#{div(seconds, 60)}m ago"
-      seconds < 86_400 -> "#{div(seconds, 3_600)}h ago"
-      true -> "#{div(seconds, 86_400)}d ago"
-    end
-  end
 
   @impl true
   def render(assigns) do
@@ -270,7 +255,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
 
         <p
           :if={@reports == []}
-          class="rounded-box border border-base-300 bg-base-100 p-8 text-center text-sm text-base-content/70"
+          class="panel p-8 text-center text-sm text-base-content/70"
         >
           No reports match these filters.
         </p>
@@ -279,7 +264,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
           <article
             :for={report <- @reports}
             id={"report-#{report.id}"}
-            class="rounded-box border border-base-300 bg-base-100 p-4 lg:p-6"
+            class="panel p-4 lg:p-6"
           >
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
