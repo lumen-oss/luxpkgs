@@ -46,6 +46,17 @@ defmodule LuxpkgsWeb.AdminComponentsTest do
     assert html =~ "Clear filters"
   end
 
+  test "active_filter_count ignores blanks and defaults" do
+    defaults = %{search: "", status: "all", include_deleted: false}
+
+    assert AdminComponents.active_filter_count(defaults, defaults) == 0
+
+    assert AdminComponents.active_filter_count(
+             %{search: "lua", status: "all", include_deleted: true},
+             defaults
+           ) == 2
+  end
+
   test "clean_params drops blanks and form defaults" do
     defaults = %{"q" => "", "status" => "all"}
 
