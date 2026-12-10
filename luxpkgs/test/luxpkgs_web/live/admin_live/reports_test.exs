@@ -144,7 +144,7 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
       |> element("#report-#{report.id} button[phx-click='hide_package']")
       |> render_click()
 
-    assert html =~ "Package hidden. The report remains open."
+    assert html =~ "Hidden #{package.name}. The report remains open."
     assert Repo.get!(Package, package.id).status == :hidden
     assert Moderation.get_report(report.id).status == :open
   end
@@ -153,12 +153,17 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
     {package, report} = report_setup()
     {:ok, lv, _html} = live(admin_conn(conn, :admin), ~p"/admin/reports")
 
+    assert has_element?(
+             lv,
+             "#report-#{report.id} button[onclick='remove_package_modal_#{report.id}.showModal()']"
+           )
+
     html =
       lv
       |> element("#report-#{report.id} button[phx-click='remove_package']")
       |> render_click()
 
-    assert html =~ "Package removed. The report remains open."
+    assert html =~ "Removed #{package.name}. The report remains open."
     assert Repo.get!(Package, package.id).status == :removed
     assert Moderation.get_report(report.id).status == :open
   end

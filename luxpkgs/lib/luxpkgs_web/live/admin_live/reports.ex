@@ -55,7 +55,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
          true <- package.status == :active do
       case Packages.hide_package(socket.assigns.current_admin, package) do
         {:ok, _package} ->
-          refresh(socket, :info, "Package hidden. The report remains open.")
+          refresh(socket, :info, "Hidden #{package.name}. The report remains open.")
 
         {:error, :insufficient_permissions} ->
           refresh(socket, :error, "You do not have permission to do that.")
@@ -76,7 +76,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
            true <- package.status in [:active, :hidden] do
         case Packages.remove_package(socket.assigns.current_admin, package) do
           {:ok, _package} ->
-            refresh(socket, :info, "Package removed. The report remains open.")
+            refresh(socket, :info, "Removed #{package.name}. The report remains open.")
 
           {:error, :insufficient_permissions} ->
             refresh(socket, :error, "You do not have permission to do that.")
@@ -300,7 +300,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
               class="mt-3 rounded-box border border-warning/40 bg-warning/10 p-3 text-sm"
             >
               <span class="font-medium">Package moderation note:</span>
-              <br/>
+              <br />
               {report.package.moderation_note}
             </p>
 
@@ -329,12 +329,37 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
                     Permissions.can?(@current_admin, :remove_package) and
                       report.package.status in [:active, :hidden]
                   }
-                  phx-click="remove_package"
-                  phx-value-id={report.id}
+                  onclick={"remove_package_modal_#{report.id}.showModal()"}
+                  aria-haspopup="dialog"
                   class="btn btn-sm btn-error"
                 >
                   <.icon name={:trash} type={:outline} class="size-4" /> Remove package
                 </button>
+
+                <.confirm_modal
+                  :if={
+                    Permissions.can?(@current_admin, :remove_package) and
+                      report.package.status in [:active, :hidden]
+                  }
+                  id={"remove_package_modal_#{report.id}"}
+                  title={"Remove #{report.package.name}?"}
+                >
+                  <p class="text-sm text-base-content/80">
+                    This removes {report.package.name} from public listings and API access. The report stays open. You can restore the package later from the Removed filter.
+                  </p>
+                  <:confirm>
+                    <button
+                      type="button"
+                      phx-click="remove_package"
+                      phx-value-id={report.id}
+                      onclick={"remove_package_modal_#{report.id}.close()"}
+                      phx-disable-with="Removing..."
+                      class="btn btn-error"
+                    >
+                      Remove package
+                    </button>
+                  </:confirm>
+                </.confirm_modal>
               </div>
 
               <form phx-submit="act" class="mt-4 space-y-3">

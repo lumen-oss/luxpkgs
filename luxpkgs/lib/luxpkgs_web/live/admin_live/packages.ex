@@ -61,7 +61,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
         {:ok, _package} ->
           {:noreply,
            socket
-           |> put_flash(:info, "Package updated.")
+           |> put_flash(:info, success_message(action, package))
            |> assign(load_packages(socket.assigns.filters))}
 
         {:error, :insufficient_permissions} ->
@@ -79,6 +79,16 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
   defp moderate("restore", admin, package), do: Packages.restore_package(admin, package)
   defp moderate("feature", admin, package), do: Packages.feature_package(admin, package)
   defp moderate("unfeature", admin, package), do: Packages.unfeature_package(admin, package)
+
+  defp success_message("hide", package), do: "Hidden #{package.name}."
+  defp success_message("unhide", package), do: "Unhidden #{package.name}."
+
+  defp success_message("remove", package),
+    do: "Removed #{package.name}. Restore it from the Removed filter."
+
+  defp success_message("restore", package), do: "Restored #{package.name}."
+  defp success_message("feature", package), do: "Featured #{package.name}."
+  defp success_message("unfeature", package), do: "Unfeatured #{package.name}."
 
   defp load_packages(filters) do
     Packages.list_packages_admin(
@@ -120,6 +130,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
 
   attr :package, :map, required: true
   attr :current_admin, :map, required: true
+  attr :dom_scope, :string, required: true
 
   defp package_actions(assigns) do
     ~H"""
@@ -153,13 +164,38 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
           @package.status in [:active, :hidden] and
             Permissions.can?(@current_admin, :remove_package)
         }
-        phx-click="remove"
-        phx-value-id={@package.id}
+        onclick={"remove_package_modal_#{@dom_scope}_#{@package.id}.showModal()"}
         aria-label={"Remove #{@package.name}"}
+        aria-haspopup="dialog"
         class="btn btn-error btn-sm max-md:btn-block"
       >
         <.icon name={:trash} type={:outline} class="size-4" /> Remove
       </button>
+
+      <.confirm_modal
+        :if={
+          @package.status in [:active, :hidden] and
+            Permissions.can?(@current_admin, :remove_package)
+        }
+        id={"remove_package_modal_#{@dom_scope}_#{@package.id}"}
+        title={"Remove #{@package.name}?"}
+      >
+        <p class="text-sm text-base-content/80">
+          This removes {@package.name} from public listings and API access. You can restore it later from the Removed filter.
+        </p>
+        <:confirm>
+          <button
+            type="button"
+            phx-click="remove"
+            phx-value-id={@package.id}
+            onclick={"remove_package_modal_#{@dom_scope}_#{@package.id}.close()"}
+            phx-disable-with="Removing..."
+            class="btn btn-error"
+          >
+            Remove package
+          </button>
+        </:confirm>
+      </.confirm_modal>
       <button
         :if={
           @package.status == :removed and
@@ -309,7 +345,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
             </dl>
 
             <div class="mt-4 flex flex-wrap items-center gap-2">
-              <.package_actions package={package} current_admin={@current_admin} />
+              <.package_actions package={package} current_admin={@current_admin} dom_scope="card" />
             </div>
           </article>
         </div>
@@ -358,7 +394,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
                 <td>{format_count(downloads(package))}</td>
                 <td>{format_date(package.updated_at)}</td>
                 <td class="whitespace-nowrap text-right">
-                  <.package_actions package={package} current_admin={@current_admin} />
+                  <.package_actions package={package} current_admin={@current_admin} dom_scope="row" />
                 </td>
               </tr>
             </tbody>

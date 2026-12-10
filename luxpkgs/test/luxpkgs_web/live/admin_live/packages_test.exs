@@ -105,6 +105,11 @@ defmodule LuxpkgsWeb.AdminLive.PackagesTest do
 
     {:ok, lv, _html} = live(admin_conn(conn, :admin), ~p"/admin/packages")
 
+    assert has_element?(
+             lv,
+             "#package-row-#{package.id} button[onclick='remove_package_modal_row_#{package.id}.showModal()']"
+           )
+
     lv
     |> element("#package-row-#{package.id} button[phx-click='remove']")
     |> render_click()
