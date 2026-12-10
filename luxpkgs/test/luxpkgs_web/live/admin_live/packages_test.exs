@@ -91,12 +91,31 @@ defmodule LuxpkgsWeb.AdminLive.PackagesTest do
 
     assert Repo.get!(Package, package.id).status == :hidden
     assert [%{action: "package.hidden"}] = Audit.list_events()
+    assert has_element?(lv, "#package-undo button[phx-click='unhide']")
 
     lv
     |> element("#package-row-#{package.id} button[phx-click='unhide']")
     |> render_click()
 
     assert Repo.get!(Package, package.id).status == :active
+  end
+
+  test "undo toast restores a hidden package", %{conn: conn} do
+    owner = user_fixture()
+    package = package_fixture(user_scope_fixture(owner), %{name: "undo_hide"})
+
+    {:ok, lv, _html} = live(admin_conn(conn, :moderator), ~p"/admin/packages")
+
+    lv
+    |> element("#package-row-#{package.id} button[phx-click='hide']")
+    |> render_click()
+
+    lv
+    |> element("#package-undo button[phx-click='unhide']")
+    |> render_click()
+
+    assert Repo.get!(Package, package.id).status == :active
+    refute has_element?(lv, "#package-undo")
   end
 
   test "admins can remove and restore packages", %{conn: conn} do
@@ -107,7 +126,7 @@ defmodule LuxpkgsWeb.AdminLive.PackagesTest do
 
     assert has_element?(
              lv,
-             "#package-row-#{package.id} button[onclick='remove_package_modal_row_#{package.id}.showModal()']"
+             "#package-row-#{package.id} button[onclick='remove_package_modal_row_#{package.id}.showModal(); package_menu_row_#{package.id}.hidePopover()']"
            )
 
     lv

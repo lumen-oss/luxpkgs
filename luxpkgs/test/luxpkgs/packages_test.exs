@@ -212,6 +212,12 @@ defmodule Luxpkgs.PackagesTest do
     |> Repo.update!()
   end
 
+  defp set_downloads!(release, count) do
+    release
+    |> Ecto.Changeset.change(download_count: count)
+    |> Repo.update!()
+  end
+
   defp set_featured_at!(package, datetime) do
     package
     |> Ecto.Changeset.change(featured_at: datetime)
@@ -476,6 +482,26 @@ defmodule Luxpkgs.PackagesTest do
       assert id == featured.id
 
       assert Packages.list_packages_admin(search: "admin_active").total_count == 1
+    end
+
+    test "list_packages_admin/1 sorts by name and download count" do
+      scope = user_scope_fixture()
+      alpha = package_fixture(scope, %{name: "sort_alpha"})
+      omega = package_fixture(scope, %{name: "sort_omega"})
+      set_downloads!(release_fixture(scope, alpha), 50)
+      set_downloads!(release_fixture(scope, omega), 500)
+
+      names =
+        Packages.list_packages_admin(search: scope.user.username, sort: "name").packages
+        |> Enum.map(& &1.name)
+
+      assert names == ["sort_alpha", "sort_omega"]
+
+      [busiest] =
+        Packages.list_packages_admin(search: scope.user.username, sort: "downloads").packages
+        |> Enum.take(1)
+
+      assert busiest.id == omega.id
     end
   end
 

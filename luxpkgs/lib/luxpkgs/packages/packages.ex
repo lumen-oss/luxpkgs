@@ -113,12 +113,12 @@ defmodule Luxpkgs.Packages do
   username, plus status and featured filters.
   """
   def list_packages_admin(opts \\ []) do
-    page_size = 20
+    page_size = 50
     page = max(Keyword.get(opts, :page, 1), 1)
     search = opts |> Keyword.get(:search, "") |> to_string() |> String.trim()
 
     query =
-      Package
+      from(p in Package, as: :package)
       |> join(:inner, [p], u in User, on: u.id == p.user_id)
       |> filter_admin_status(Keyword.get(opts, :status, "all"))
       |> filter_admin_featured(Keyword.get(opts, :featured, "all"))
@@ -128,7 +128,7 @@ defmodule Luxpkgs.Packages do
 
     packages =
       query
-      |> order_by([p], desc: p.updated_at)
+      |> order_admin_packages(Keyword.get(opts, :sort, "updated"))
       |> limit(^page_size)
       |> offset(^((page - 1) * page_size))
       |> preload([:user, :releases])
@@ -193,6 +193,37 @@ defmodule Luxpkgs.Packages do
   defp filter_admin_featured(query, "true"), do: where(query, [p], not is_nil(p.featured_at))
   defp filter_admin_featured(query, "false"), do: where(query, [p], is_nil(p.featured_at))
   defp filter_admin_featured(query, _featured), do: query
+
+  defp order_admin_packages(query, "name"), do: order_by(query, [p], asc: p.name, asc: p.id)
+
+  defp order_admin_packages(query, "downloads") do
+    order_by(
+      query,
+      [p],
+      desc:
+        subquery(
+          from r in Luxpkgs.Packages.Release,
+            where: r.package_id == parent_as(:package).id,
+            select: coalesce(sum(r.download_count), 0)
+        )
+    )
+  end
+
+  defp order_admin_packages(query, "releases") do
+    order_by(
+      query,
+      [p],
+      desc:
+        subquery(
+          from r in Luxpkgs.Packages.Release,
+            where: r.package_id == parent_as(:package).id,
+            select: count(r.id)
+        )
+    )
+  end
+
+  defp order_admin_packages(query, _sort),
+    do: order_by(query, [p], desc: p.updated_at, desc: p.id)
 
   @doc """
   Returns curated featured packages ordered by most recently featured.
