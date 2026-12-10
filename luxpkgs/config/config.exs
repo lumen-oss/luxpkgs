@@ -59,7 +59,7 @@ config :esbuild,
 
 # Configure tailwind (the version is required)
 config :tailwind,
-  version: "4.1.3",
+  version: "4.3.3",
   path: System.get_env("MIX_TAILWIND_PATH"),
   luxpkgs: [
     args: ~w(
