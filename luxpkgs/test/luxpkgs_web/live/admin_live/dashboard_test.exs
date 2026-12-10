@@ -57,6 +57,12 @@ defmodule LuxpkgsWeb.AdminLive.DashboardTest do
     assert has_element?(view, "#admin-theme-header")
     assert has_element?(view, "#admin-theme-sidebar")
     refute has_element?(view, "#theme-dropdown")
+
+    assert view |> element("#stat-packages") |> render() =~
+             "0 active, 0 hidden, 0 removed"
+
+    assert view |> element("#stat-users") |> render() =~ "1 active admin"
+    refute render(view) =~ "1 active admins"
   end
 
   test "moderators do not see recent admin activity", %{conn: conn} do
@@ -68,11 +74,37 @@ defmodule LuxpkgsWeb.AdminLive.DashboardTest do
       |> log_in_user(user)
       |> put_session(:admin_totp_verified_at, System.os_time(:second))
 
-    {:ok, _view, html} = live(conn, ~p"/admin")
+    {:ok, view, html} = live(conn, ~p"/admin")
 
     refute html =~ "Recent activity"
     refute html =~ "Quick actions"
     assert html =~ "Packages"
+    assert has_element?(view, "#stat-packages")
+    refute has_element?(view, "#stat-users")
+  end
+
+  test "recent activity refreshes when an audit event arrives", %{conn: conn} do
+    user = user_fixture()
+    admin_fixture(%{user: user, role: :admin})
+
+    conn =
+      conn
+      |> log_in_user(user)
+      |> put_session(:admin_totp_verified_at, System.os_time(:second))
+
+    {:ok, view, _html} = live(conn, ~p"/admin")
+
+    assert {:ok, _event} =
+             Luxpkgs.Audit.record(%{
+               type: :package,
+               action: "package.hidden",
+               actor_label: "late-actor",
+               target_label: "some-package"
+             })
+
+    :sys.get_state(view.pid)
+
+    assert render(view) =~ "late-actor"
   end
 
   test "redirects revoked admins", %{conn: conn} do
