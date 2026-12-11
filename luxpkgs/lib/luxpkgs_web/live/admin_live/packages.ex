@@ -443,7 +443,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
                   <span class="size-2 rounded-full bg-success" aria-hidden="true"></span> Active
                 </span>
                 <span :if={package.status != :active} class={status_badge(package.status)}>
-                  {package.status}
+                  {status_label(package.status)}
                 </span>
                 <.package_actions package={package} current_admin={@current_admin} dom_scope="card" />
               </div>
@@ -464,7 +464,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
               </div>
               <div>
                 <dt class="font-medium text-base-content">Updated</dt>
-                <dd class="whitespace-nowrap">{format_date(package.updated_at)}</dd>
+                <dd class="whitespace-nowrap"><.relative_time at={package.updated_at} /></dd>
               </div>
             </dl>
           </article>
@@ -507,7 +507,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
                 <td>{package.user.username}</td>
                 <td>
                   <span :if={package.status != :active} class={status_badge(package.status)}>
-                    {package.status}
+                    {status_label(package.status)}
                   </span>
                   <span :if={package.status == :active} class="sr-only">Active</span>
                 </td>
@@ -519,7 +519,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
                 </td>
                 <td>{length(package.releases)}</td>
                 <td>{format_count(downloads(package))}</td>
-                <td>{format_date(package.updated_at)}</td>
+                <td><.relative_time at={package.updated_at} /></td>
                 <td class="whitespace-nowrap text-right">
                   <.package_actions package={package} current_admin={@current_admin} dom_scope="row" />
                 </td>

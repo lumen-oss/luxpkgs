@@ -11,7 +11,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
   @impl true
   def mount(_params, _session, socket) do
     if Permissions.can?(socket.assigns.current_admin, :view_reports) do
-      {:ok, assign(socket, :page_title, "Reports")}
+      {:ok, assign(socket, page_title: "Reports", expanded_reports: MapSet.new())}
     else
       {:ok,
        socket
@@ -38,6 +38,17 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
   end
 
   @impl true
+  def handle_event("toggle_details", %{"id" => id}, socket) do
+    expanded = socket.assigns.expanded_reports
+
+    expanded =
+      if MapSet.member?(expanded, id),
+        do: MapSet.delete(expanded, id),
+        else: MapSet.put(expanded, id)
+
+    {:noreply, assign(socket, :expanded_reports, expanded)}
+  end
+
   def handle_event("filter", params, socket) do
     clean =
       clean_params(params, %{
@@ -295,20 +306,34 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
                   >
                     {report.package.name}
                   </.link>
-                  <span class={status_badge(report.status)}>{report.status}</span>
+                  <span class={status_badge(report.status)}>{status_label(report.status)}</span>
                 </div>
                 <p class="mt-1 text-sm text-base-content/70">
-                  {reason_label(report.reason)} reported by {reporter_name(report)} · {format_age(
-                    report.inserted_at
-                  )}
+                  {reason_label(report.reason)} reported by {reporter_name(report)} ·
+                  <.relative_time at={report.inserted_at} />
                 </p>
               </div>
               <span class="text-xs text-base-content/60">Report #{report.id}</span>
             </div>
 
-            <p :if={report.details} class="mt-3 line-clamp-3 text-sm text-base-content/80">
-              {report.details}
-            </p>
+            <%= if report.details do %>
+              <% expanded? = MapSet.member?(@expanded_reports, "#{report.id}") %>
+              <p class={[
+                "mt-3 text-sm text-base-content/80",
+                not expanded? && "line-clamp-3"
+              ]}>
+                {report.details}
+              </p>
+              <button
+                type="button"
+                phx-click="toggle_details"
+                phx-value-id={report.id}
+                aria-expanded={to_string(expanded?)}
+                class="mt-1 text-xs font-medium link link-hover"
+              >
+                {if expanded?, do: "Show less", else: "Show more"}
+              </button>
+            <% end %>
 
             <p
               :if={report.package.moderation_note}

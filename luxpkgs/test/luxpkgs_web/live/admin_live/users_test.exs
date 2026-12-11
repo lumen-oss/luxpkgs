@@ -49,6 +49,8 @@ defmodule LuxpkgsWeb.AdminLive.UsersTest do
       assert html =~ username
       assert html =~ user.email
       assert has_element?(lv, "#user-row-#{user.id}")
+      assert has_element?(lv, "#user-row-#{user.id} td span[title]")
+      refute has_element?(lv, "th", "ID")
       assert has_element?(lv, "a[aria-current='page'][href='/admin/users']")
       assert has_element?(lv, "nav.dock a[href='/admin/users']")
     end

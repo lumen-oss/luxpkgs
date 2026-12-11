@@ -150,7 +150,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
       </div>
 
       <div :if={!@not_found} class="space-y-6">
-        <.link navigate={~p"/admin/users"} class="link link-hover text-sm">
+        <.link navigate={~p"/admin/users"} class="link link-hover inline-block text-sm">
           ← Back to users
         </.link>
 
@@ -202,7 +202,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
               </div>
               <div>
                 <dt class="font-semibold">Joined</dt>
-                <dd>{format_date(@user.inserted_at)}</dd>
+                <dd><.relative_time at={@user.inserted_at} /></dd>
               </div>
               <div>
                 <dt class="font-semibold">Admin role</dt>
@@ -220,7 +220,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
             <dl :if={User.suspended?(@user)} class="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div>
                 <dt class="font-semibold">Since</dt>
-                <dd>{format_date(@user.suspended_at)}</dd>
+                <dd><.relative_time at={@user.suspended_at} /></dd>
               </div>
               <div class="col-span-2">
                 <dt class="font-semibold">Reason</dt>
@@ -321,11 +321,11 @@ defmodule LuxpkgsWeb.AdminLive.User do
                     </.link>
                   </td>
                   <td>
-                    <span class={status_badge(package.status)}>{package.status}</span>
+                    <span class={status_badge(package.status)}>{status_label(package.status)}</span>
                   </td>
                   <td>{length(package.releases)}</td>
                   <td>{format_count(downloads(package))}</td>
-                  <td>{format_date(package.updated_at)}</td>
+                  <td><.relative_time at={package.updated_at} /></td>
                 </tr>
               </tbody>
             </table>
@@ -341,7 +341,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
           </p>
           <ul :if={@events != []} class="divide-y divide-base-300">
             <li :for={event <- @events} class="flex flex-wrap items-baseline gap-2 p-4 text-sm">
-              <span class="text-base-content/70">{format_date(event.inserted_at)}</span>
+              <span class="text-base-content/70"><.relative_time at={event.inserted_at} /></span>
               <span class="font-medium">{Catalog.label(event.action)}</span>
               <span class="text-base-content/70">by {event.actor_label}</span>
               <span :if={event.metadata["reason"]} class="text-base-content/70">

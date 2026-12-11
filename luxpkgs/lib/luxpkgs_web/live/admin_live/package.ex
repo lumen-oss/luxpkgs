@@ -291,7 +291,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div class="flex flex-wrap items-center gap-3">
                 <h1 class="text-2xl font-bold">{@package.name}</h1>
-                <span class={status_badge(@package.status)}>{@package.status}</span>
+                <span class={status_badge(@package.status)}>{status_label(@package.status)}</span>
                 <span :if={@package.featured_at} class="badge badge-primary badge-sm md:badge-md">
                   Featured
                 </span>
@@ -436,11 +436,15 @@ defmodule LuxpkgsWeb.AdminLive.Package do
               </div>
               <div>
                 <dt class="text-xs text-base-content/70">Created</dt>
-                <dd class="mt-0.5 text-sm font-medium">{format_date(@package.inserted_at)}</dd>
+                <dd class="mt-0.5 text-sm font-medium">
+                  <.relative_time at={@package.inserted_at} />
+                </dd>
               </div>
               <div>
                 <dt class="text-xs text-base-content/70">Updated</dt>
-                <dd class="mt-0.5 text-sm font-medium">{format_date(@package.updated_at)}</dd>
+                <dd class="mt-0.5 text-sm font-medium">
+                  <.relative_time at={@package.updated_at} />
+                </dd>
               </div>
               <div :if={@metadata["license"]}>
                 <dt class="text-xs text-base-content/70">License</dt>
@@ -597,7 +601,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                         </span>
                       </span>
                       <span class="mt-0.5 text-xs text-base-content/70">
-                        {format_date(release.inserted_at)}
+                        <.relative_time at={release.inserted_at} />
                       </span>
                     </span>
                     <span class="shrink-0 text-base-content/70">
