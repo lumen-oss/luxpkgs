@@ -117,6 +117,34 @@ defmodule Luxpkgs.PackagesTest do
     end
   end
 
+  describe "owner stats" do
+    import Luxpkgs.AccountsFixtures, only: [user_scope_fixture: 0]
+    import Luxpkgs.PackagesFixtures
+
+    test "owner_stats_for/1 groups package and download counts per owner" do
+      first = user_scope_fixture()
+      second = user_scope_fixture()
+      idle = user_scope_fixture()
+
+      first_package = package_fixture(first)
+      first_release = release_fixture(first, first_package)
+      set_downloads!(first_release, 30)
+
+      second_package = package_fixture(second)
+      second_release = release_fixture(second, second_package, version: "1.0.0")
+      set_downloads!(second_release, 12)
+
+      stats = Packages.owner_stats_for([first.user.id, second.user.id, idle.user.id])
+
+      assert stats[first.user.id] == %{package_count: 1, download_count: 30}
+      assert stats[second.user.id] == %{package_count: 1, download_count: 12}
+      refute Map.has_key?(stats, idle.user.id)
+
+      assert Packages.owner_stats(idle.user) == %{package_count: 0, download_count: 0}
+      assert Packages.owner_stats(first.user) == stats[first.user.id]
+    end
+  end
+
   describe "releases" do
     import Luxpkgs.AccountsFixtures, only: [user_scope_fixture: 0]
     import Luxpkgs.PackagesFixtures

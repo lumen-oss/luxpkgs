@@ -85,14 +85,29 @@ defmodule Luxpkgs.Packages do
   Returns package and download totals for a user, including hidden and removed packages.
   """
   def owner_stats(%User{id: user_id}) do
+    case owner_stats_for([user_id]) do
+      %{^user_id => stats} -> stats
+      _ -> %{package_count: 0, download_count: 0}
+    end
+  end
+
+  @doc """
+  Returns package and download totals per owner in a single query.
+  """
+  def owner_stats_for(user_ids) when is_list(user_ids) do
     Package
     |> join(:left, [p], r in Luxpkgs.Packages.Release, on: r.package_id == p.id)
-    |> where([p], p.user_id == ^user_id)
-    |> select([p, r], %{
-      package_count: count(p.id, :distinct),
-      download_count: coalesce(sum(r.download_count), 0)
+    |> where([p], p.user_id in ^user_ids)
+    |> group_by([p], p.user_id)
+    |> select([p, r], {
+      p.user_id,
+      count(p.id, :distinct),
+      coalesce(sum(r.download_count), 0)
     })
-    |> Repo.one()
+    |> Repo.all()
+    |> Map.new(fn {user_id, package_count, download_count} ->
+      {user_id, %{package_count: package_count, download_count: download_count}}
+    end)
   end
 
   @doc """

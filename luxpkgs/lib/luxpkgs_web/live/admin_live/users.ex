@@ -60,9 +60,11 @@ defmodule LuxpkgsWeb.AdminLive.Users do
         page: filters.page
       )
 
+    stats = Packages.owner_stats_for(Enum.map(result.users, & &1.id))
+
     users =
       Enum.map(result.users, fn user ->
-        Map.put(user, :stats, Packages.owner_stats(user))
+        Map.put(user, :stats, Map.get(stats, user.id, %{package_count: 0, download_count: 0}))
       end)
 
     Map.put(result, :users, users)
