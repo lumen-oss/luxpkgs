@@ -27,7 +27,8 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
       reason: params["reason"] || "all",
       package: String.trim(params["package"] || ""),
       from: params["from"] || "",
-      to: params["to"] || ""
+      to: params["to"] || "",
+      page: parse_page(params["page"])
     }
 
     {:noreply,
@@ -160,7 +161,16 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
       to: parse_date(filters.to)
     ]
 
-    [reports: Moderation.list_reports(opts), report_total: Moderation.count_reports(opts)]
+    total = Moderation.count_reports(opts)
+    total_pages = max(ceil(total / Moderation.reports_per_page()), 1)
+    page = min(filters.page, total_pages)
+
+    [
+      reports: Moderation.list_reports(Keyword.put(opts, :page, page)),
+      report_total: total,
+      page: page,
+      total_pages: total_pages
+    ]
   end
 
   defp parse_date(""), do: nil
@@ -448,9 +458,12 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
           </article>
         </div>
 
-        <p :if={@report_total > length(@reports)} class="text-sm text-base-content/70">
-          Showing the oldest {length(@reports)} of {@report_total} reports. Narrow the filters to see the rest.
-        </p>
+        <.admin_pagination
+          page={@page}
+          total_pages={@total_pages}
+          params={@params}
+          path={~p"/admin/reports"}
+        />
       </div>
     </Layouts.admin>
     """
