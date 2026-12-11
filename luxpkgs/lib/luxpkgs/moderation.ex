@@ -53,13 +53,22 @@ defmodule Luxpkgs.Moderation do
   @doc """
   Lists reports, oldest first. The queue stops at 100 rows.
   """
+  @reports_per_page 20
+
+  @doc """
+  Number of reports shown per page.
+  """
+  def reports_per_page, do: @reports_per_page
+
   def list_reports(opts \\ []) do
+    page = max(Keyword.get(opts, :page, 1), 1)
+
     opts
     |> reports_query()
     |> order_by([report], asc: report.inserted_at, asc: report.id)
+    |> limit(@reports_per_page)
+    |> offset(^((page - 1) * @reports_per_page))
     |> preload([:package, :reporter])
-    # shortcut: the queue is capped at 100 rows, add pagination when the open queue outgrows it
-    |> limit(100)
     |> Repo.all()
   end
 

@@ -182,4 +182,19 @@ defmodule Luxpkgs.ModerationTest do
     assert Moderation.count_reports() == 2
     assert Moderation.count_reports(reason: "broken") == 1
   end
+
+  test "list_reports/1 pages through the queue" do
+    scope = user_scope_fixture()
+
+    reports =
+      for index <- 1..21 do
+        package = package_fixture(scope, %{name: "paged_package_#{index}"})
+        report_fixture(user_fixture(), package)
+      end
+
+    assert length(Moderation.list_reports()) == 20
+    assert [last] = Moderation.list_reports(page: 2)
+    assert last.id == List.last(reports).id
+    assert Moderation.count_reports() == 21
+  end
 end

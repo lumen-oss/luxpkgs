@@ -25,13 +25,22 @@ defmodule LuxpkgsWeb.AdminLive.User do
           {:ok,
            socket
            |> assign(page_title: "#{user.username} · Admin", not_found: false)
-           |> assign_user(user)}
+           |> assign(user: user)}
       end
     else
       {:ok,
        socket
        |> put_flash(:error, "You do not have permission to view users.")
        |> redirect(to: ~p"/admin")}
+    end
+  end
+
+  @impl true
+  def handle_params(params, _url, socket) do
+    if socket.assigns.not_found do
+      {:noreply, socket}
+    else
+      {:noreply, assign_user(socket, socket.assigns.user, parse_page(params["page"]))}
     end
   end
 
@@ -71,16 +80,30 @@ defmodule LuxpkgsWeb.AdminLive.User do
      socket
      |> push_event("close_dialog", %{id: "suspend_user_modal"})
      |> put_flash(:info, message)
-     |> assign_user(user)}
+     |> assign_user(user, socket.assigns.page)}
   end
 
-  defp assign_user(socket, user) do
+  @audit_events_limit 50
+
+  defp assign_user(socket, user, page) do
+    package_total = Packages.count_packages_by_user(user)
+    total_pages = max(ceil(package_total / Packages.user_packages_per_page()), 1)
+    page = min(page, total_pages)
+
+    events =
+      Audit.list_events(target_type: "user", target_id: user.id, limit: @audit_events_limit)
+
     assign(socket,
       user: user,
       stats: Packages.owner_stats(user),
       report_count: Moderation.count_reports_by_user(user),
-      packages: Packages.list_packages_by_user(user),
-      events: Audit.list_events(target_type: "user", target_id: user.id, limit: 50)
+      packages: Packages.list_packages_by_user(user, page: page),
+      package_total: package_total,
+      page: page,
+      total_pages: total_pages,
+      events: events,
+      audit_events_limit: @audit_events_limit,
+      events_capped: length(events) == @audit_events_limit
     )
   end
 
@@ -330,6 +353,14 @@ defmodule LuxpkgsWeb.AdminLive.User do
               </tbody>
             </table>
           </div>
+          <div :if={@total_pages > 1} class="border-t border-base-300 p-4">
+            <.admin_pagination
+              page={@page}
+              total_pages={@total_pages}
+              params={%{}}
+              path={~p"/admin/users/#{@user.id}"}
+            />
+          </div>
         </section>
 
         <section class="panel">
@@ -349,6 +380,9 @@ defmodule LuxpkgsWeb.AdminLive.User do
               </span>
             </li>
           </ul>
+          <p :if={@events_capped} class="border-t border-base-300 p-4 text-sm text-base-content/70">
+            Showing the {@audit_events_limit} most recent events.
+          </p>
         </section>
       </div>
     </Layouts.admin>

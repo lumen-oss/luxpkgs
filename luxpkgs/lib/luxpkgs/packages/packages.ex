@@ -110,16 +110,34 @@ defmodule Luxpkgs.Packages do
     end)
   end
 
+  @user_packages_per_page 20
+
+  @doc """
+  Number of packages shown per page on the admin user detail.
+  """
+  def user_packages_per_page, do: @user_packages_per_page
+
   @doc """
   Returns all packages owned by a user, including hidden and removed packages.
+  Results are paginated.
   """
-  def list_packages_by_user(%User{id: user_id}) do
+  def list_packages_by_user(%User{id: user_id}, opts \\ []) do
+    page = max(Keyword.get(opts, :page, 1), 1)
+
     Package
     |> where([p], p.user_id == ^user_id)
     |> order_by([p], desc: p.updated_at, desc: p.id)
+    |> limit(@user_packages_per_page)
+    |> offset(^((page - 1) * @user_packages_per_page))
     |> preload(:releases)
     |> Repo.all()
     |> Enum.map(&sort_releases/1)
+  end
+
+  def count_packages_by_user(%User{id: user_id}) do
+    Package
+    |> where([p], p.user_id == ^user_id)
+    |> Repo.aggregate(:count, :id)
   end
 
   @doc """
