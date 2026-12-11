@@ -169,6 +169,28 @@ defmodule LuxpkgsWeb.AdminLive.UsersTest do
       assert has_element?(lv, "#user-package-row-#{hidden_package.id}", "hidden")
     end
 
+    test "pages the user packages", %{conn: conn} do
+      conn = admin_conn(conn, :admin)
+      target = user_fixture()
+      scope = Luxpkgs.Accounts.Scope.for_user(target)
+
+      packages =
+        for index <- 1..21 do
+          package_fixture(scope, %{name: "user_page_#{index}_#{target.id}"})
+        end
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/users/#{target.id}")
+
+      assert has_element?(lv, "a.join-item", "Next")
+
+      lv
+      |> element("a.join-item", "Next")
+      |> render_click()
+
+      assert has_element?(lv, "#user-package-row-#{List.first(packages).id}")
+      assert length(Regex.scan(~r/user-package-row-/, render(lv))) == 1
+    end
+
     test "shows a not found card for an unknown user", %{conn: conn} do
       conn = admin_conn(conn, :admin)
 
