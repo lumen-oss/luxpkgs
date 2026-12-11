@@ -108,12 +108,29 @@ defmodule LuxpkgsWeb.AdminComponents do
     |> Map.new()
   end
 
+  attr :at, :any, required: true
+
+  @doc """
+  Shows how long ago something happened, with the exact time on hover.
+  """
+  def relative_time(assigns) do
+    ~H"""
+    <span :if={@at} title={format_date(@at)}>{format_age(@at)}</span>
+    <span :if={!@at}>-</span>
+    """
+  end
+
   def parse_page(page) do
     case Integer.parse(to_string(page || "")) do
       {number, _rest} when number > 0 -> number
       _ -> 1
     end
   end
+
+  @doc """
+  Turns a status atom into the label shown next to a badge.
+  """
+  def status_label(status), do: status |> to_string() |> String.capitalize()
 
   def status_badge(:active), do: "badge badge-success badge-sm md:badge-md"
   def status_badge(:hidden), do: "badge badge-warning badge-sm md:badge-md"

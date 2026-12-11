@@ -57,6 +57,20 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
     assert html =~ "2 reports"
   end
 
+  test "expands the details of a report", %{conn: conn} do
+    {package, _report} = report_setup()
+    report = report_fixture(user_fixture(), package, %{details: String.duplicate("detail ", 40)})
+
+    {:ok, lv, _html} = live(admin_conn(conn, :moderator), ~p"/admin/reports")
+
+    selector = "#report-#{report.id} button[phx-click='toggle_details']"
+    assert has_element?(lv, selector, "Show more")
+
+    lv |> element(selector) |> render_click()
+
+    assert has_element?(lv, selector, "Show less")
+  end
+
   test "filters reports by reason and package", %{conn: conn} do
     scope = user_scope_fixture()
     spam_package = package_fixture(scope, %{name: "spam_report"})
