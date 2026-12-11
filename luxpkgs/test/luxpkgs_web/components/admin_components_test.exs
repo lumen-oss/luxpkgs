@@ -57,6 +57,16 @@ defmodule LuxpkgsWeb.AdminComponentsTest do
            ) == 2
   end
 
+  test "relative_time pairs the age with the exact time" do
+    html =
+      render_component(&AdminComponents.relative_time/1,
+        at: DateTime.add(DateTime.utc_now(), -2, :hour)
+      )
+
+    assert html =~ "2h ago"
+    assert html =~ "title="
+  end
+
   test "clean_params drops blanks and form defaults" do
     defaults = %{"q" => "", "status" => "all"}
 

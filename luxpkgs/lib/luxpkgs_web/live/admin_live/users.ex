@@ -210,16 +210,12 @@ defmodule LuxpkgsWeb.AdminLive.Users do
 
             <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
               <div>
-                <dt class="font-semibold text-sm">ID</dt>
-                <dd>{user.id}</dd>
-              </div>
-              <div>
                 <dt class="font-semibold text-sm">Provider</dt>
                 <dd>{user.provider}</dd>
               </div>
               <div>
                 <dt class="font-semibold text-sm">Joined</dt>
-                <dd>{format_date(user.inserted_at)}</dd>
+                <dd><.relative_time at={user.inserted_at} /></dd>
               </div>
               <div>
                 <dt class="font-semibold text-sm">Admin role</dt>
@@ -244,7 +240,6 @@ defmodule LuxpkgsWeb.AdminLive.Users do
           <table class="table table-pin-cols table-pin-rows">
             <thead>
               <tr>
-                <th>ID</th>
                 <th>User</th>
                 <th>Email</th>
                 <th>Provider</th>
@@ -257,7 +252,6 @@ defmodule LuxpkgsWeb.AdminLive.Users do
             </thead>
             <tbody>
               <tr :for={user <- @users} id={"user-row-#{user.id}"}>
-                <td>{user.id}</td>
                 <td>
                   <.link
                     navigate={~p"/admin/users/#{user.id}"}
@@ -268,7 +262,7 @@ defmodule LuxpkgsWeb.AdminLive.Users do
                 </td>
                 <td>{user.email}</td>
                 <td>{user.provider}</td>
-                <td>{format_date(user.inserted_at)}</td>
+                <td><.relative_time at={user.inserted_at} /></td>
                 <td>{format_count(user.stats.package_count)}</td>
                 <td>{format_count(user.stats.download_count)}</td>
                 <td>{admin_label(user)}</td>
