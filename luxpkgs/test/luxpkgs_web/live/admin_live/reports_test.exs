@@ -106,7 +106,8 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
       |> element("#report-#{report.id} form")
       |> render_submit(%{"report_id" => report.id, "action" => "resolve", "note" => "Handled"})
 
-    assert html =~ "Report resolved."
+    assert html =~ "Report resolved"
+    assert html =~ "The report is closed."
     refute html =~ ~s(id="report-#{report.id}")
     assert Moderation.get_report(report.id).status == :resolved
 
@@ -128,7 +129,8 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
         "note" => "No violation"
       })
 
-    assert html =~ "Report dismissed."
+    assert html =~ "Report dismissed"
+    assert html =~ "The report is closed with no action."
     assert Moderation.get_report(report.id).status == :dismissed
   end
 
@@ -141,7 +143,8 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
       |> element("#report-#{report.id} form")
       |> render_submit(%{"report_id" => report.id, "action" => "warn", "note" => "Be civil"})
 
-    assert html =~ "Warning added to the package moderation note."
+    assert html =~ "Warning added"
+    assert html =~ "The package moderation note was updated."
     assert html =~ "Package moderation note:"
     assert html =~ "Report warning: Be civil"
     assert Moderation.get_report(report.id).status == :open
@@ -160,7 +163,8 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
       |> element("#report-#{report.id} button[phx-click='hide_package']")
       |> render_click()
 
-    assert html =~ "Hidden #{package.name}. The report remains open."
+    assert html =~ "Package hidden"
+    assert html =~ "#{package.name} is hidden from the index. The report remains open."
     assert Repo.get!(Package, package.id).status == :hidden
     assert Moderation.get_report(report.id).status == :open
   end
@@ -179,7 +183,8 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
       |> element("#report-#{report.id} button[phx-click='remove_package']")
       |> render_click()
 
-    assert html =~ "Removed #{package.name}. The report remains open."
+    assert html =~ "Package removed"
+    assert html =~ "#{package.name} is in the Removed filter. The report remains open."
     assert Repo.get!(Package, package.id).status == :removed
     assert Moderation.get_report(report.id).status == :open
   end

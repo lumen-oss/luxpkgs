@@ -109,6 +109,101 @@ const ResponsiveDetails = {
   },
 };
 
+const CountdownToast = {
+  mounted() {
+    this.event = this.el.dataset.dismissEvent;
+    this.key = this.el.dataset.flashKey;
+    this.duration = Number(this.el.dataset.dismissAfter || 8000);
+    this.remaining = this.duration;
+    this.startedAt = null;
+    this.timer = null;
+    this.leaveTimer = null;
+    this.text = this.el.textContent;
+
+    this.start = () => {
+      if (!this.event || this.timer || this.remaining <= 0) return;
+      this.startedAt = Date.now();
+      this.timer = setTimeout(() => this.dismiss(), this.remaining);
+    };
+
+    this.pause = () => {
+      if (!this.timer) return;
+      clearTimeout(this.timer);
+      this.timer = null;
+      this.remaining = Math.max(0, this.remaining - (Date.now() - this.startedAt));
+      this.el.classList.add("flash-paused");
+    };
+
+    this.resume = () => {
+      if (this.timer || this.remaining <= 0) return;
+      this.el.classList.remove("flash-paused");
+      this.start();
+    };
+
+    this.dismiss = () => {
+      this.timer = null;
+      this.el.classList.add("flash-leaving");
+      this.leaveTimer = setTimeout(() => {
+        if (!this.el.isConnected) return;
+
+        if (this.event === "lv:clear-flash") {
+          this.pushEvent("lv:clear-flash", { key: this.key });
+        } else {
+          this.pushEvent(this.event, {});
+        }
+      }, 180);
+    };
+
+    this.onEnter = () => this.pause();
+    this.onLeave = () => this.resume();
+    this.onFocusIn = () => this.pause();
+    this.onFocusOut = (event) => {
+      if (!this.el.contains(event.relatedTarget)) this.resume();
+    };
+    this.onVisibility = () => {
+      if (document.hidden) {
+        this.pause();
+      } else {
+        this.resume();
+      }
+    };
+
+    this.el.addEventListener("mouseenter", this.onEnter);
+    this.el.addEventListener("mouseleave", this.onLeave);
+    this.el.addEventListener("focusin", this.onFocusIn);
+    this.el.addEventListener("focusout", this.onFocusOut);
+    document.addEventListener("visibilitychange", this.onVisibility);
+
+    if (document.hidden) {
+      this.el.classList.add("flash-paused");
+    } else {
+      this.start();
+    }
+  },
+
+  updated() {
+    const text = this.el.textContent;
+    if (text === this.text) return;
+
+    this.text = text;
+    this.remaining = this.duration;
+    this.el.classList.remove("flash-paused", "flash-leaving");
+    clearTimeout(this.timer);
+    this.timer = null;
+    if (!document.hidden) this.start();
+  },
+
+  destroyed() {
+    clearTimeout(this.timer);
+    clearTimeout(this.leaveTimer);
+    this.el.removeEventListener("mouseenter", this.onEnter);
+    this.el.removeEventListener("mouseleave", this.onLeave);
+    this.el.removeEventListener("focusin", this.onFocusIn);
+    this.el.removeEventListener("focusout", this.onFocusOut);
+    document.removeEventListener("visibilitychange", this.onVisibility);
+  },
+};
+
 const UndoToast = {
   mounted() {
     this.startTimer();
@@ -131,6 +226,7 @@ export default Hooks = {
   Dialog: Dialog,
   ReleaseNavigation: ReleaseNavigation,
   ConnectionStatus: ConnectionStatus,
+  CountdownToast: CountdownToast,
   UndoToast: UndoToast,
   ResponsiveDetails: ResponsiveDetails,
 }

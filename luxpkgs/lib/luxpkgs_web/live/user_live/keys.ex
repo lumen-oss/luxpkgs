@@ -298,7 +298,7 @@ defmodule LuxpkgsWeb.UserLive.Keys do
       {:ok} ->
         {:noreply,
          socket
-         |> put_flash(:info, "API key revoked successfully!")
+         |> put_flash(:success, "Key revoked|The API key can no longer be used.")
          |> assign(:generated_key, nil)
          |> close_modal("revoke_key_modal")}
 
@@ -317,7 +317,7 @@ defmodule LuxpkgsWeb.UserLive.Keys do
   def handle_event("copy_key", _params, socket) do
     socket
     |> clear_flash()
-    |> put_flash(:info, "API key copied to clipboard!")
+    |> put_flash(:success, "Copied|API key copied.")
     |> (&{:noreply, &1}).()
   end
 
