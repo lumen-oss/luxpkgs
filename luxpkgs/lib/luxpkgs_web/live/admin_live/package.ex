@@ -589,7 +589,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                     phx-value-release={release.id}
                     aria-current={release.id == @selected_release.id && "true"}
                     class={[
-                      "flex w-full items-center justify-between gap-3 p-4 text-left text-sm transition-colors hover:bg-base-200/60",
+                      "flex w-full items-center justify-between gap-3 p-4 text-left text-sm transition-colors hover:bg-base-200/60 cursor-pointer",
                       release.id == @selected_release.id && "bg-base-200/60"
                     ]}
                   >
