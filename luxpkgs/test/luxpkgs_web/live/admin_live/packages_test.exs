@@ -117,6 +117,10 @@ defmodule LuxpkgsWeb.AdminLive.PackagesTest do
     assert [%{action: "package.hidden"}] = Audit.list_events()
     assert has_element?(lv, "#package-undo button[phx-click='unhide']")
 
+    undo_html = lv |> element("#package-undo") |> render()
+    assert undo_html =~ "Package hidden"
+    assert undo_html =~ "hide_me is hidden from the index."
+
     lv
     |> element("#package-row-#{package.id} button[phx-click='unhide']")
     |> render_click()
@@ -139,6 +143,23 @@ defmodule LuxpkgsWeb.AdminLive.PackagesTest do
     |> render_click()
 
     assert Repo.get!(Package, package.id).status == :active
+    refute has_element?(lv, "#package-undo")
+  end
+
+  test "undo toast can be dismissed", %{conn: conn} do
+    owner = user_fixture()
+    package = package_fixture(user_scope_fixture(owner), %{name: "undo_dismiss"})
+
+    {:ok, lv, _html} = live(admin_conn(conn, :moderator), ~p"/admin/packages")
+
+    lv
+    |> element("#package-row-#{package.id} button[phx-click='hide']")
+    |> render_click()
+
+    lv
+    |> element("#package-undo button[aria-label='Dismiss']")
+    |> render_click()
+
     refute has_element?(lv, "#package-undo")
   end
 

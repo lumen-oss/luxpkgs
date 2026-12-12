@@ -60,39 +60,71 @@ defmodule LuxpkgsWeb.CoreComponents do
     assigns = assign_new(assigns, :id, fn -> "flash-#{assigns.kind}" end)
 
     ~H"""
-    <div
+    <.toast
       :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
       id={@id}
       phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
-      class="w-[330px] max-w-[calc(100vw-2rem)] cursor-pointer rounded-box border border-base-300 bg-base-100 p-3 text-left shadow-[0_8px_22px_rgba(0,0,0,.25)]"
+      kind={@kind}
+      icon={flash_icon(@kind)}
+      title={flash_title(@title, msg, @kind)}
+      message={flash_message(@title, msg)}
+      role={flash_role(@kind)}
+      drain={@kind in [:info, :success]}
+      clickable
+      {@rest}
+    />
+    """
+  end
+
+  @doc """
+  Renders the toast card shared by flash notices and the undo toast.
+  """
+  attr :id, :string, default: nil
+  attr :kind, :atom, values: [:info, :success, :warning, :error, :primary], required: true
+  attr :icon, :atom, required: true
+  attr :title, :string, required: true
+  attr :message, :any, required: true
+  attr :role, :string, default: "status"
+  attr :drain, :boolean, default: false
+  attr :clickable, :boolean, default: false
+  attr :close_click, :string, default: nil
+  attr :rest, :global
+  slot :actions
+
+  def toast(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      class={[
+        "w-[330px] max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-3 text-left shadow-[0_8px_22px_rgba(0,0,0,.25)]",
+        @clickable && "cursor-pointer"
+      ]}
       {@rest}
     >
       <div class="flex items-start gap-2.5">
         <div
-          class={["flash-ring", @kind in [:info, :success] && "flash-ring--drain"]}
+          class={["flash-ring", @drain && "flash-ring--drain"]}
           style={"--flash-tint: var(--color-#{@kind})"}
         >
           <div class="flash-ring__inner">
-            <.icon
-              name={flash_icon(@kind)}
-              type={:outline}
-              class="size-4 text-[var(--flash-tint)]"
-            />
+            <.icon name={@icon} type={:outline} class="size-4 text-[var(--flash-tint)]" />
           </div>
         </div>
 
-        <div class="min-w-0 flex-1 pt-0.5" role={flash_role(@kind)} aria-atomic="true">
+        <div class="min-w-0 flex-1 pt-0.5" role={@role} aria-atomic="true">
           <p class="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--flash-tint)]">
-            {flash_title(@title, msg, @kind)}
+            {@title}
           </p>
           <p class="mt-1 text-[13px] leading-[1.35] text-base-content">
-            {flash_message(@title, msg)}
+            {@message}
           </p>
+          {render_slot(@actions)}
         </div>
 
         <button
           type="button"
-          class="mt-0.5 grid size-6 shrink-0 place-items-center rounded text-base-content/50 transition-colors hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          phx-click={@close_click}
+          class="mt-0.5 grid size-6 shrink-0 cursor-pointer place-items-center rounded text-base-content/50 transition-colors hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           aria-label={gettext("Dismiss")}
         >
           <.icon name={:x} type={:outline} class="size-3.5" />
