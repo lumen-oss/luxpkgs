@@ -69,7 +69,11 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
          true <- package.status == :active do
       case Packages.hide_package(socket.assigns.current_admin, package) do
         {:ok, _package} ->
-          refresh(socket, :info, "Hidden #{package.name}. The report remains open.")
+          refresh(
+            socket,
+            :success,
+            "Package hidden|#{package.name} is hidden from the index. The report remains open."
+          )
 
         {:error, :insufficient_permissions} ->
           refresh(socket, :error, "You do not have permission to do that.")
@@ -90,7 +94,11 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
            true <- package.status in [:active, :hidden] do
         case Packages.remove_package(socket.assigns.current_admin, package) do
           {:ok, _package} ->
-            refresh(socket, :info, "Removed #{package.name}. The report remains open.")
+            refresh(
+              socket,
+              :success,
+              "Package removed|#{package.name} is in the Removed filter. The report remains open."
+            )
 
           {:error, :insufficient_permissions} ->
             refresh(socket, :error, "You do not have permission to do that.")
@@ -116,7 +124,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
 
     case act(action, socket.assigns.current_admin, report, note) do
       {:ok, _result} ->
-        refresh(socket, :info, success_message(action))
+        refresh(socket, :success, success_message(action))
 
       {:error, :note_required} ->
         refresh(socket, :error, "Add a note before taking this action.")
@@ -140,10 +148,10 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
   defp act("warn", admin, report, note), do: Moderation.warn_report(admin, report, note)
   defp act(_action, _admin, _report, _note), do: {:error, :invalid_action}
 
-  defp success_message("resolve"), do: "Report resolved."
-  defp success_message("dismiss"), do: "Report dismissed."
-  defp success_message("warn"), do: "Warning added to the package moderation note."
-  defp success_message(_action), do: "Report updated."
+  defp success_message("resolve"), do: "Report resolved|The report is closed."
+  defp success_message("dismiss"), do: "Report dismissed|The report is closed with no action."
+  defp success_message("warn"), do: "Warning added|The package moderation note was updated."
+  defp success_message(_action), do: "Report updated|The report status changed."
 
   defp refresh(socket, level, message) do
     {:noreply,

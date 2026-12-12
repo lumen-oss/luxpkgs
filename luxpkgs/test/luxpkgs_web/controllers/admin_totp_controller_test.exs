@@ -87,7 +87,7 @@ defmodule LuxpkgsWeb.AdminTotpControllerTest do
 
     assert redirected_to(conn) == ~p"/admin"
     assert is_integer(get_session(conn, :admin_totp_verified_at))
-    assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "verified"
+    assert Phoenix.Flash.get(conn.assigns.flash, :success) =~ "Admin access granted"
 
     assert Repo.get_by(Audit.Event,
              action: "admin.totp_verified",

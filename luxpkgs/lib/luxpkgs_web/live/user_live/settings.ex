@@ -552,11 +552,11 @@ defmodule LuxpkgsWeb.UserLive.Settings do
           if Luxpkgs.Accounts.User.strip_urls(bio) != bio do
             put_flash(
               socket,
-              :info,
-              "Bio saved, but links were removed. Links aren't allowed in bios."
+              :warning,
+              "Bio saved|Links were removed because they aren't allowed in bios."
             )
           else
-            put_flash(socket, :info, "Bio updated successfully.")
+            put_flash(socket, :success, "Bio updated|Your profile bio has been saved.")
           end
 
         {:noreply,
@@ -594,7 +594,7 @@ defmodule LuxpkgsWeb.UserLive.Settings do
          |> assign(:tfa_open, true)
          |> assign(:backup_codes_remaining, TOTP.backup_codes_remaining(user))
          |> close_modal("regenerate_backup_codes_modal")
-         |> put_flash(:info, "New backup codes generated. Save them now.")}
+         |> put_flash(:warning, "New backup codes|Save them before leaving this page.")}
     end
   end
 
@@ -620,7 +620,7 @@ defmodule LuxpkgsWeb.UserLive.Settings do
   def handle_event("copy_codes", _params, socket) do
     socket
     |> clear_flash()
-    |> put_flash(:info, "Recovery codes copied to clipboard!")
+    |> put_flash(:success, "Copied|Recovery codes copied.")
     |> (&{:noreply, &1}).()
   end
 
@@ -646,8 +646,8 @@ defmodule LuxpkgsWeb.UserLive.Settings do
         {:noreply,
          socket
          |> put_flash(
-           :info,
-           "Two-factor authentication removed. Set it up again to protect your account."
+           :warning,
+           "Two-factor removed|Set it up again to protect your account."
          )
          |> push_navigate(to: ~p"/setup-totp")}
     end
@@ -670,7 +670,7 @@ defmodule LuxpkgsWeb.UserLive.Settings do
       {:noreply,
        socket
        |> close_modal("delete_account_modal")
-       |> put_flash(:info, "Your account has been deleted.")
+       |> put_flash(:success, "Account deleted|Your account has been permanently removed.")
        |> redirect(to: ~p"/")}
     else
       {:noreply,

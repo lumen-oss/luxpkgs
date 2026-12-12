@@ -62,7 +62,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
   end
 
   def handle_event("copy_command", _params, socket) do
-    {:noreply, put_flash(socket, :info, "Command copied to clipboard!")}
+    {:noreply, put_flash(socket, :success, "Copied|Command copied.")}
   end
 
   def handle_event("yank_release", %{"id" => id}, socket) do
@@ -87,7 +87,13 @@ defmodule LuxpkgsWeb.PackageLive.Show do
        socket
        |> assign(:package, package)
        |> assign(:metadata, latest_metadata(package))
-       |> put_flash(:info, if(action == :yank, do: "Release yanked.", else: "Release unyanked."))}
+       |> put_flash(
+         :success,
+         if(action == :yank,
+           do: "Release yanked|The release is hidden from the package page.",
+           else: "Release unyanked|The release is visible again."
+         )
+       )}
     else
       _ ->
         {:noreply, put_flash(socket, :error, "Could not update release.")}
@@ -114,7 +120,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
              socket
              |> push_event("close_dialog", %{id: "report_package_modal"})
              |> assign(:report_state, :reported)
-             |> put_flash(:info, "Report submitted. A moderator will review it.")}
+             |> put_flash(:success, "Report submitted|A moderator will review it.")}
 
           {:error, :already_open} ->
             {:noreply,

@@ -106,6 +106,69 @@
   }
 }
 
+@property --flash-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 100;
+}
+
+.flash-ring {
+  --flash-progress: 100;
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: conic-gradient(
+    var(--flash-tint) calc(var(--flash-progress) * 1%),
+    color-mix(in oklab, var(--flash-tint) 14%, transparent) 0
+  );
+}
+
+.flash-ring__inner {
+  position: absolute;
+  inset: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--color-base-100);
+}
+
+.flash-ring--drain {
+  animation: flash-drain 8s linear forwards;
+}
+
+.flash-paused .flash-ring--drain {
+  animation-play-state: paused;
+}
+
+.flash-leaving {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 180ms ease-in, transform 180ms ease-in;
+}
+
+@keyframes flash-drain {
+  from {
+    --flash-progress: 100;
+  }
+
+  to {
+    --flash-progress: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-ring--drain {
+    animation: none;
+  }
+
+  .flash-leaving {
+    transition: none;
+  }
+}
+
 @keyframes panel-collapse-in {
   from {
     grid-template-rows: 0fr;

@@ -79,7 +79,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
     {:noreply,
      socket
      |> push_event("close_dialog", %{id: "suspend_user_modal"})
-     |> put_flash(:info, message)
+     |> put_flash(:success, message)
      |> assign_user(user, socket.assigns.page)}
   end
 
