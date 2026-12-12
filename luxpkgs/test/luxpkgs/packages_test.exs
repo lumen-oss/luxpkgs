@@ -117,6 +117,34 @@ defmodule Luxpkgs.PackagesTest do
     end
   end
 
+  describe "owner stats" do
+    import Luxpkgs.AccountsFixtures, only: [user_scope_fixture: 0]
+    import Luxpkgs.PackagesFixtures
+
+    test "owner_stats_for/1 groups package and download counts per owner" do
+      first = user_scope_fixture()
+      second = user_scope_fixture()
+      idle = user_scope_fixture()
+
+      first_package = package_fixture(first)
+      first_release = release_fixture(first, first_package)
+      set_downloads!(first_release, 30)
+
+      second_package = package_fixture(second)
+      second_release = release_fixture(second, second_package, version: "1.0.0")
+      set_downloads!(second_release, 12)
+
+      stats = Packages.owner_stats_for([first.user.id, second.user.id, idle.user.id])
+
+      assert stats[first.user.id] == %{package_count: 1, download_count: 30}
+      assert stats[second.user.id] == %{package_count: 1, download_count: 12}
+      refute Map.has_key?(stats, idle.user.id)
+
+      assert Packages.owner_stats(idle.user) == %{package_count: 0, download_count: 0}
+      assert Packages.owner_stats(first.user) == stats[first.user.id]
+    end
+  end
+
   describe "releases" do
     import Luxpkgs.AccountsFixtures, only: [user_scope_fixture: 0]
     import Luxpkgs.PackagesFixtures
@@ -209,6 +237,12 @@ defmodule Luxpkgs.PackagesTest do
   defp set_status!(package, status) do
     package
     |> Ecto.Changeset.change(status: status)
+    |> Repo.update!()
+  end
+
+  defp set_downloads!(release, count) do
+    release
+    |> Ecto.Changeset.change(download_count: count)
     |> Repo.update!()
   end
 
@@ -476,6 +510,51 @@ defmodule Luxpkgs.PackagesTest do
       assert id == featured.id
 
       assert Packages.list_packages_admin(search: "admin_active").total_count == 1
+    end
+
+    test "list_packages_admin/1 sorts by name and download count" do
+      scope = user_scope_fixture()
+      alpha = package_fixture(scope, %{name: "sort_alpha"})
+      omega = package_fixture(scope, %{name: "sort_omega"})
+      set_downloads!(release_fixture(scope, alpha), 50)
+      set_downloads!(release_fixture(scope, omega), 500)
+
+      names =
+        Packages.list_packages_admin(search: scope.user.username, sort: "name").packages
+        |> Enum.map(& &1.name)
+
+      assert names == ["sort_alpha", "sort_omega"]
+
+      [busiest] =
+        Packages.list_packages_admin(search: scope.user.username, sort: "downloads").packages
+        |> Enum.take(1)
+
+      assert busiest.id == omega.id
+    end
+  end
+
+  describe "admin_stats/0" do
+    import Luxpkgs.AccountsFixtures, only: [user_scope_fixture: 0]
+    import Luxpkgs.PackagesFixtures
+
+    test "counts packages by status and sums releases" do
+      scope = user_scope_fixture()
+      package_fixture(scope)
+      package_fixture(scope, %{name: "stats_hidden"}) |> set_status!(:hidden)
+
+      package =
+        package_fixture(scope, %{name: "stats_removed"}) |> set_status!(:removed)
+
+      release_fixture(scope, package)
+
+      stats = Packages.admin_stats()
+
+      assert stats.packages == 3
+      assert stats.active_packages == 1
+      assert stats.hidden_packages == 1
+      assert stats.removed_packages == 1
+      assert stats.releases == 1
+      assert stats.downloads == 0
     end
   end
 

@@ -1,6 +1,8 @@
 defmodule LuxpkgsWeb.AdminLive.Reports do
   use LuxpkgsWeb, :live_view
 
+  import LuxpkgsWeb.AdminComponents
+
   alias Luxpkgs.Admin.Permissions
   alias Luxpkgs.Moderation
   alias Luxpkgs.Packages
@@ -9,7 +11,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
   @impl true
   def mount(_params, _session, socket) do
     if Permissions.can?(socket.assigns.current_admin, :view_reports) do
-      {:ok, assign(socket, :page_title, "Reports")}
+      {:ok, assign(socket, page_title: "Reports", expanded_reports: MapSet.new())}
     else
       {:ok,
        socket
@@ -25,26 +27,38 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
       reason: params["reason"] || "all",
       package: String.trim(params["package"] || ""),
       from: params["from"] || "",
-      to: params["to"] || ""
+      to: params["to"] || "",
+      page: parse_page(params["page"])
     }
 
     {:noreply,
      socket
      |> assign(:filters, filters)
      |> assign(:params, params)
-     |> assign(:reports, load_reports(filters))}
+     |> assign(load_reports(filters))}
   end
 
   @impl true
+  def handle_event("toggle_details", %{"id" => id}, socket) do
+    expanded = socket.assigns.expanded_reports
+
+    expanded =
+      if MapSet.member?(expanded, id),
+        do: MapSet.delete(expanded, id),
+        else: MapSet.put(expanded, id)
+
+    {:noreply, assign(socket, :expanded_reports, expanded)}
+  end
+
   def handle_event("filter", params, socket) do
     clean =
-      params
-      |> Map.take(["status", "reason", "package", "from", "to"])
-      |> Enum.reject(fn {key, value} ->
-        value in [nil, ""] or (key == "status" and value == "open") or
-          (key == "reason" and value == "all")
-      end)
-      |> Map.new()
+      clean_params(params, %{
+        "status" => "open",
+        "reason" => "all",
+        "package" => "",
+        "from" => "",
+        "to" => ""
+      })
 
     {:noreply, push_patch(socket, to: ~p"/admin/reports?#{clean}")}
   end
@@ -55,7 +69,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
          true <- package.status == :active do
       case Packages.hide_package(socket.assigns.current_admin, package) do
         {:ok, _package} ->
-          refresh(socket, :info, "Package hidden. The report remains open.")
+          refresh(socket, :info, "Hidden #{package.name}. The report remains open.")
 
         {:error, :insufficient_permissions} ->
           refresh(socket, :error, "You do not have permission to do that.")
@@ -76,7 +90,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
            true <- package.status in [:active, :hidden] do
         case Packages.remove_package(socket.assigns.current_admin, package) do
           {:ok, _package} ->
-            refresh(socket, :info, "Package removed. The report remains open.")
+            refresh(socket, :info, "Removed #{package.name}. The report remains open.")
 
           {:error, :insufficient_permissions} ->
             refresh(socket, :error, "You do not have permission to do that.")
@@ -135,17 +149,28 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
     {:noreply,
      socket
      |> put_flash(level, message)
-     |> assign(:reports, load_reports(socket.assigns.filters))}
+     |> assign(load_reports(socket.assigns.filters))}
   end
 
   defp load_reports(filters) do
-    Moderation.list_reports(
+    opts = [
       status: filters.status,
       reason: filters.reason,
       package: filters.package,
       from: parse_date(filters.from),
       to: parse_date(filters.to)
-    )
+    ]
+
+    total = Moderation.count_reports(opts)
+    total_pages = max(ceil(total / Moderation.reports_per_page()), 1)
+    page = min(filters.page, total_pages)
+
+    [
+      reports: Moderation.list_reports(Keyword.put(opts, :page, page)),
+      report_total: total,
+      page: page,
+      total_pages: total_pages
+    ]
   end
 
   defp parse_date(""), do: nil
@@ -169,22 +194,8 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
 
   defp reason_label(reason), do: reason |> to_string() |> String.capitalize()
 
-  defp status_badge(:open), do: "badge badge-warning"
-  defp status_badge(:resolved), do: "badge badge-success"
-  defp status_badge(:dismissed), do: "badge badge-ghost"
-
-  defp format_age(nil), do: "unknown"
-
-  defp format_age(datetime) do
-    seconds = max(NaiveDateTime.diff(NaiveDateTime.utc_now(), datetime), 0)
-
-    cond do
-      seconds < 60 -> "just now"
-      seconds < 3_600 -> "#{div(seconds, 60)}m ago"
-      seconds < 86_400 -> "#{div(seconds, 3_600)}h ago"
-      true -> "#{div(seconds, 86_400)}d ago"
-    end
-  end
+  defp report_count(1), do: "1 report"
+  defp report_count(total), do: "#{total} reports"
 
   @impl true
   def render(assigns) do
@@ -196,80 +207,105 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
       active={:reports}
     >
       <div class="space-y-6">
-        <div>
-          <h1 class="text-2xl font-bold">Reports</h1>
-          <p class="text-base-content/70">
-            Review package reports. Oldest open reports appear first.
-          </p>
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-bold">Reports</h1>
+            <p class="text-base-content/70">
+              Review package reports. Oldest open reports appear first.
+            </p>
+          </div>
+          <div id="report-count" class="text-base-content/70">
+            {report_count(@report_total)}
+          </div>
         </div>
 
-        <.form
-          for={%{}}
-          id="admin-reports-filters"
-          phx-change="filter"
-          class="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_10rem_10rem_9rem_9rem_auto]"
+        <.filter_disclosure
+          id="admin-reports-filters-disclosure"
+          count={
+            active_filter_count(@filters, %{
+              status: "open",
+              reason: "all",
+              package: "",
+              from: "",
+              to: ""
+            })
+          }
         >
-          <input
-            type="search"
-            name="package"
-            value={@filters.package}
-            placeholder="Filter by package"
-            aria-label="Filter by package"
-            class="input input-bordered w-full bg-base-100"
-          />
-          <select
-            name="status"
-            aria-label="Filter by status"
-            class="select select-bordered w-full bg-base-100"
+          <.form
+            for={%{}}
+            id="admin-reports-filters"
+            phx-change="filter"
+            class="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_10rem_10rem_9rem_9rem_auto]"
           >
-            <option value="all" selected={@filters.status == "all"}>All statuses</option>
-            <option value="open" selected={@filters.status == "open"}>Open</option>
-            <option value="resolved" selected={@filters.status == "resolved"}>Resolved</option>
-            <option value="dismissed" selected={@filters.status == "dismissed"}>Dismissed</option>
-          </select>
-          <select
-            name="reason"
-            aria-label="Filter by reason"
-            class="select select-bordered w-full bg-base-100"
-          >
-            <option value="all" selected={@filters.reason == "all"}>All reasons</option>
-            <option value="malicious" selected={@filters.reason == "malicious"}>Malicious</option>
-            <option value="spam" selected={@filters.reason == "spam"}>Spam</option>
-            <option value="copyright" selected={@filters.reason == "copyright"}>Copyright</option>
-            <option value="broken" selected={@filters.reason == "broken"}>Broken</option>
-            <option value="other" selected={@filters.reason == "other"}>Other</option>
-          </select>
-          <input
-            type="date"
-            name="from"
-            value={@filters.from}
-            aria-label="Reports from date"
-            class="input input-bordered w-full bg-base-100"
-          />
-          <input
-            type="date"
-            name="to"
-            value={@filters.to}
-            aria-label="Reports to date"
-            class="input input-bordered w-full bg-base-100"
-          />
-          <.link :if={filtered?(@filters)} patch={~p"/admin/reports"} class="btn btn-ghost">
-            <.icon name={:x} type={:outline} class="size-4" /> Clear
-          </.link>
-        </.form>
+            <input
+              type="search"
+              name="package"
+              value={@filters.package}
+              placeholder="Filter by package"
+              aria-label="Filter by package"
+              class="input input-bordered w-full bg-base-100"
+            />
+            <select
+              name="status"
+              aria-label="Filter by status"
+              class="select select-bordered w-full bg-base-100"
+            >
+              <option value="all" selected={@filters.status == "all"}>All statuses</option>
+              <option value="open" selected={@filters.status == "open"}>Open</option>
+              <option value="resolved" selected={@filters.status == "resolved"}>Resolved</option>
+              <option value="dismissed" selected={@filters.status == "dismissed"}>Dismissed</option>
+            </select>
+            <select
+              name="reason"
+              aria-label="Filter by reason"
+              class="select select-bordered w-full bg-base-100"
+            >
+              <option value="all" selected={@filters.reason == "all"}>All reasons</option>
+              <option value="malicious" selected={@filters.reason == "malicious"}>Malicious</option>
+              <option value="spam" selected={@filters.reason == "spam"}>Spam</option>
+              <option value="copyright" selected={@filters.reason == "copyright"}>Copyright</option>
+              <option value="broken" selected={@filters.reason == "broken"}>Broken</option>
+              <option value="other" selected={@filters.reason == "other"}>Other</option>
+            </select>
+            <input
+              type="date"
+              name="from"
+              value={@filters.from}
+              aria-label="Reports from date"
+              class="input input-bordered w-full bg-base-100"
+            />
+            <input
+              type="date"
+              name="to"
+              value={@filters.to}
+              aria-label="Reports to date"
+              class="input input-bordered w-full bg-base-100"
+            />
+            <.link :if={filtered?(@filters)} patch={~p"/admin/reports"} class="btn btn-ghost">
+              <.icon name={:x} type={:outline} class="size-4" /> Clear
+            </.link>
+          </.form>
+        </.filter_disclosure>
 
-        <p
+        <.empty_state
           :if={@reports == []}
-          class="rounded-box border border-base-300 bg-base-100 p-8 text-center text-sm text-base-content/70"
-        >
-          No reports match these filters.
-        </p>
+          icon={:flag}
+          title={
+            if filtered?(@filters), do: "No reports match these filters.", else: "No reports yet."
+          }
+          hint={
+            if filtered?(@filters),
+              do: "Try a different search or clear the filters.",
+              else: "Reports filed by users will show up here."
+          }
+          clear={if filtered?(@filters), do: ~p"/admin/reports"}
+        />
 
         <div :if={@reports != []} class="space-y-4">
           <article
             :for={report <- @reports}
             id={"report-#{report.id}"}
-            class="rounded-box border border-base-300 bg-base-100 p-4 lg:p-6"
+            class="panel p-4 lg:p-6"
           >
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -280,27 +316,41 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
                   >
                     {report.package.name}
                   </.link>
-                  <span class={status_badge(report.status)}>{report.status}</span>
+                  <span class={status_badge(report.status)}>{status_label(report.status)}</span>
                 </div>
                 <p class="mt-1 text-sm text-base-content/70">
-                  {reason_label(report.reason)} reported by {reporter_name(report)} · {format_age(
-                    report.inserted_at
-                  )}
+                  {reason_label(report.reason)} reported by {reporter_name(report)} ·
+                  <.relative_time at={report.inserted_at} />
                 </p>
               </div>
               <span class="text-xs text-base-content/60">Report #{report.id}</span>
             </div>
 
-            <p :if={report.details} class="mt-3 line-clamp-3 text-sm text-base-content/80">
-              {report.details}
-            </p>
+            <%= if report.details do %>
+              <% expanded? = MapSet.member?(@expanded_reports, "#{report.id}") %>
+              <p class={[
+                "mt-3 text-sm text-base-content/80",
+                not expanded? && "line-clamp-3"
+              ]}>
+                {report.details}
+              </p>
+              <button
+                type="button"
+                phx-click="toggle_details"
+                phx-value-id={report.id}
+                aria-expanded={to_string(expanded?)}
+                class="mt-1 text-xs font-medium link link-hover"
+              >
+                {if expanded?, do: "Show less", else: "Show more"}
+              </button>
+            <% end %>
 
             <p
               :if={report.package.moderation_note}
               class="mt-3 rounded-box border border-warning/40 bg-warning/10 p-3 text-sm"
             >
               <span class="font-medium">Package moderation note:</span>
-              <br/>
+              <br />
               {report.package.moderation_note}
             </p>
 
@@ -320,6 +370,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
                   }
                   phx-click="hide_package"
                   phx-value-id={report.id}
+                  phx-disable-with="Hiding..."
                   class="btn btn-sm btn-warning"
                 >
                   <.icon name={:eye_off} type={:outline} class="size-4" /> Hide package
@@ -329,12 +380,37 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
                     Permissions.can?(@current_admin, :remove_package) and
                       report.package.status in [:active, :hidden]
                   }
-                  phx-click="remove_package"
-                  phx-value-id={report.id}
+                  onclick={"remove_package_modal_#{report.id}.showModal()"}
+                  aria-haspopup="dialog"
                   class="btn btn-sm btn-error"
                 >
                   <.icon name={:trash} type={:outline} class="size-4" /> Remove package
                 </button>
+
+                <.confirm_modal
+                  :if={
+                    Permissions.can?(@current_admin, :remove_package) and
+                      report.package.status in [:active, :hidden]
+                  }
+                  id={"remove_package_modal_#{report.id}"}
+                  title={"Remove #{report.package.name}?"}
+                >
+                  <p class="text-sm text-base-content/80">
+                    This removes {report.package.name} from public listings and API access. The report stays open. You can restore the package later from the Removed filter.
+                  </p>
+                  <:confirm>
+                    <button
+                      type="button"
+                      phx-click="remove_package"
+                      phx-value-id={report.id}
+                      onclick={"remove_package_modal_#{report.id}.close()"}
+                      phx-disable-with="Removing..."
+                      class="btn btn-error"
+                    >
+                      Remove package
+                    </button>
+                  </:confirm>
+                </.confirm_modal>
               </div>
 
               <form phx-submit="act" class="mt-4 space-y-3">
@@ -349,13 +425,31 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
                   class="textarea textarea-bordered w-full bg-base-100"
                 ></textarea>
                 <div class="flex flex-wrap gap-2">
-                  <button type="submit" name="action" value="resolve" class="btn btn-sm btn-success">
+                  <button
+                    type="submit"
+                    name="action"
+                    value="resolve"
+                    phx-disable-with="Resolving..."
+                    class="btn btn-sm btn-success"
+                  >
                     Resolve
                   </button>
-                  <button type="submit" name="action" value="dismiss" class="btn btn-sm">
+                  <button
+                    type="submit"
+                    name="action"
+                    value="dismiss"
+                    phx-disable-with="Dismissing..."
+                    class="btn btn-sm"
+                  >
                     Dismiss
                   </button>
-                  <button type="submit" name="action" value="warn" class="btn btn-sm btn-ghost">
+                  <button
+                    type="submit"
+                    name="action"
+                    value="warn"
+                    phx-disable-with="Warning..."
+                    class="btn btn-sm btn-ghost"
+                  >
                     Warn
                   </button>
                 </div>
@@ -363,6 +457,13 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
             <% end %>
           </article>
         </div>
+
+        <.admin_pagination
+          page={@page}
+          total_pages={@total_pages}
+          params={@params}
+          path={~p"/admin/reports"}
+        />
       </div>
     </Layouts.admin>
     """

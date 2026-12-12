@@ -1,10 +1,13 @@
 defmodule LuxpkgsWeb.AdminLive.Package do
   use LuxpkgsWeb, :live_view
 
+  import LuxpkgsWeb.AdminComponents
+
   alias Luxpkgs.Accounts
   alias Luxpkgs.Admin.PackageSource
   alias Luxpkgs.Admin.Permissions
   alias Luxpkgs.Packages
+  alias Luxpkgs.Packages.Metadata
   alias LuxpkgsWeb.Admin.SourceHighlighter
   alias Luxpkgs.Packages.Package, as: PackageSchema
   alias Luxpkgs.Repo
@@ -208,7 +211,11 @@ defmodule LuxpkgsWeb.AdminLive.Package do
         _ -> []
       end
 
-    assign(socket, source: source, source_lines: source_lines)
+    assign(socket,
+      source: source,
+      source_lines: source_lines,
+      metadata: Metadata.read(release)
+    )
   end
 
   defp kind_label(:rockspec), do: "rockspec"
@@ -247,16 +254,11 @@ defmodule LuxpkgsWeb.AdminLive.Package do
   defp token_class(:operator), do: "text-accent"
   defp token_class(_type), do: nil
 
-  defp status_badge(:active), do: "badge badge-success badge-sm md:badge-md"
-  defp status_badge(:hidden), do: "badge badge-warning badge-sm md:badge-md"
-  defp status_badge(:removed), do: "badge badge-error badge-sm md:badge-md"
+  defp downloads(package),
+    do: Enum.sum(for release <- package.releases, do: release.download_count)
 
-  defp format_date(nil), do: "-"
-  defp format_date(date), do: Calendar.strftime(date, "%Y-%m-%d - %H:%M %Z")
-
-  defp selected_index(package, release) do
-    Enum.find_index(package.releases, &(&1.id == release.id)) || 0
-  end
+  defp release_count(%{releases: releases}) when length(releases) == 1, do: "1 release"
+  defp release_count(package), do: "#{length(package.releases)} releases"
 
   @impl true
   def render(assigns) do
@@ -268,7 +270,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
       active={:packages}
     >
       <%= if @not_found do %>
-        <div class="rounded-box border border-base-300 bg-base-100 p-10 text-center">
+        <div class="panel p-10 text-center">
           <h1 class="text-xl font-semibold">Package not found</h1>
           <p class="mt-2 text-base-content/70">This package no longer exists.</p>
           <.link navigate={~p"/admin/packages"} class="btn btn-sm mt-6">Back to packages</.link>
@@ -281,109 +283,186 @@ defmodule LuxpkgsWeb.AdminLive.Package do
             </.link>
           </div>
 
-          <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
+          <% lua_number = Metadata.lua(@metadata) %>
+          <% platforms = Metadata.platforms(@metadata) %>
+          <% build_type = Metadata.build(@metadata) %>
+
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-4">
               <div class="flex flex-wrap items-center gap-3">
                 <h1 class="text-2xl font-bold">{@package.name}</h1>
-                <span class={status_badge(@package.status)}>{@package.status}</span>
+                <span class={status_badge(@package.status)}>{status_label(@package.status)}</span>
                 <span :if={@package.featured_at} class="badge badge-primary badge-sm md:badge-md">
                   Featured
                 </span>
               </div>
-              <p class="mt-1 text-sm text-base-content/70">
-                by {@package.user.username} · created {format_date(@package.inserted_at)}
-              </p>
-            </div>
 
-            <div class="flex flex-wrap gap-2">
-              <button
-                :if={
-                  @package.status in [:active, :removed] and
-                    Permissions.can?(@current_admin, :hide_package)
-                }
-                phx-click="moderate"
-                phx-value-action="hide"
-                class="btn btn-sm btn-warning"
-              >
-                <.icon name={:eye_off} type={:outline} class="size-4" /> Hide
-              </button>
-              <button
-                :if={
-                  @package.status == :hidden and
-                    Permissions.can?(@current_admin, :unhide_package)
-                }
-                phx-click="moderate"
-                phx-value-action="unhide"
-                class="btn btn-sm btn-success"
-              >
-                <.icon name={:eye} type={:outline} class="size-4" /> Unhide
-              </button>
-              <button
-                :if={
-                  @package.status in [:active, :hidden] and
-                    Permissions.can?(@current_admin, :remove_package)
-                }
-                onclick="remove_package_modal.showModal()"
-                class="btn btn-sm btn-error"
-              >
-                <.icon name={:trash} type={:outline} class="size-4" /> Remove
-              </button>
-
-              <.confirm_modal
-                :if={
-                  @package.status in [:active, :hidden] and
-                    Permissions.can?(@current_admin, :remove_package)
-                }
-                id="remove_package_modal"
-                title="Remove package?"
-              >
-                <p class="text-sm text-base-content/80">
-                  This removes the package from public listings and API access. You can restore it later.
-                </p>
-                <:confirm>
+              <div class="flex items-center gap-2">
+                <div class="dropdown dropdown-end">
                   <button
                     type="button"
-                    phx-click="moderate"
-                    phx-value-action="remove"
-                    onclick="remove_package_modal.close()"
-                    class="btn btn-error"
+                    popovertarget="package_actions_menu"
+                    style="anchor-name: --package_actions_menu"
+                    class="btn btn-sm"
+                    aria-haspopup="menu"
                   >
-                    Remove package
+                    <.icon name={:dots_vertical} type={:outline} class="size-4" /> Actions
                   </button>
-                </:confirm>
-              </.confirm_modal>
-              <button
-                :if={
-                  @package.status == :removed and
-                    Permissions.can?(@current_admin, :restore_package)
-                }
-                phx-click="moderate"
-                phx-value-action="restore"
-                class="btn btn-sm btn-success"
-              >
-                <.icon name={:restore} type={:outline} class="size-4" /> Restore
-              </button>
-              <button
-                :if={
-                  @package.status != :removed and
-                    is_nil(@package.featured_at) and
-                    Permissions.can?(@current_admin, :feature_package)
-                }
-                phx-click="moderate"
-                phx-value-action="feature"
-                class="btn btn-sm btn-primary"
-              >
-                <.icon name={:star} type={:outline} class="size-4" /> Feature
-              </button>
-              <button
-                :if={@package.featured_at && Permissions.can?(@current_admin, :feature_package)}
-                phx-click="moderate"
-                phx-value-action="unfeature"
-                class="btn btn-sm btn-ghost"
-              >
-                <.icon name={:star_off} type={:outline} class="size-4" /> Unfeature
-              </button>
+                  <ul
+                    popover
+                    id="package_actions_menu"
+                    style="position: fixed; margin: 0; position-anchor: --package_actions_menu; position-area: bottom span-left;"
+                    class="dropdown-content menu rounded-box z-50 w-56 bg-base-100 p-2 shadow"
+                  >
+                    <li :if={
+                      @package.status in [:active, :removed] and
+                        Permissions.can?(@current_admin, :hide_package)
+                    }>
+                      <button
+                        phx-click="moderate"
+                        phx-value-action="hide"
+                        phx-disable-with="Hiding..."
+                        onclick="package_actions_menu.hidePopover()"
+                      >
+                        <.icon name={:eye_off} type={:outline} class="size-4" /> Hide
+                      </button>
+                    </li>
+                    <li :if={
+                      @package.status == :hidden and
+                        Permissions.can?(@current_admin, :unhide_package)
+                    }>
+                      <button
+                        phx-click="moderate"
+                        phx-value-action="unhide"
+                        phx-disable-with="Unhiding..."
+                        onclick="package_actions_menu.hidePopover()"
+                      >
+                        <.icon name={:eye} type={:outline} class="size-4" /> Unhide
+                      </button>
+                    </li>
+                    <li :if={
+                      @package.status in [:active, :hidden] and
+                        Permissions.can?(@current_admin, :remove_package)
+                    }>
+                      <button
+                        class="text-error"
+                        aria-haspopup="dialog"
+                        onclick="remove_package_modal.showModal(); package_actions_menu.hidePopover()"
+                      >
+                        <.icon name={:trash} type={:outline} class="size-4" /> Remove
+                      </button>
+                    </li>
+                    <li :if={
+                      @package.status == :removed and
+                        Permissions.can?(@current_admin, :restore_package)
+                    }>
+                      <button
+                        phx-click="moderate"
+                        phx-value-action="restore"
+                        phx-disable-with="Restoring..."
+                        onclick="package_actions_menu.hidePopover()"
+                      >
+                        <.icon name={:restore} type={:outline} class="size-4" /> Restore
+                      </button>
+                    </li>
+                    <li :if={
+                      @package.status != :removed and
+                        is_nil(@package.featured_at) and
+                        Permissions.can?(@current_admin, :feature_package)
+                    }>
+                      <button
+                        phx-click="moderate"
+                        phx-value-action="feature"
+                        phx-disable-with="Featuring..."
+                        onclick="package_actions_menu.hidePopover()"
+                      >
+                        <.icon name={:star} type={:outline} class="size-4" /> Feature
+                      </button>
+                    </li>
+                    <li :if={
+                      @package.featured_at && Permissions.can?(@current_admin, :feature_package)
+                    }>
+                      <button
+                        phx-click="moderate"
+                        phx-value-action="unfeature"
+                        phx-disable-with="Unfeaturing..."
+                        onclick="package_actions_menu.hidePopover()"
+                      >
+                        <.icon name={:star_off} type={:outline} class="size-4" /> Unfeature
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+
+                <.confirm_modal
+                  :if={
+                    @package.status in [:active, :hidden] and
+                      Permissions.can?(@current_admin, :remove_package)
+                  }
+                  id="remove_package_modal"
+                  title="Remove package?"
+                >
+                  <p class="text-sm text-base-content/80">
+                    This removes the package from public listings and API access. You can restore it later.
+                  </p>
+                  <:confirm>
+                    <button
+                      type="button"
+                      phx-click="moderate"
+                      phx-value-action="remove"
+                      phx-disable-with="Removing..."
+                      onclick="remove_package_modal.close()"
+                      class="btn btn-error"
+                    >
+                      Remove package
+                    </button>
+                  </:confirm>
+                </.confirm_modal>
+              </div>
             </div>
+
+            <dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-5">
+              <div>
+                <dt class="text-xs text-base-content/70">Owner</dt>
+                <dd class="mt-0.5 text-sm font-medium">{@package.user.username}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-base-content/70">Releases</dt>
+                <dd class="mt-0.5 text-sm font-medium">{length(@package.releases)}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-base-content/70">Downloads</dt>
+                <dd class="mt-0.5 text-sm font-medium">{format_count(downloads(@package))}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-base-content/70">Created</dt>
+                <dd class="mt-0.5 text-sm font-medium">
+                  <.relative_time at={@package.inserted_at} />
+                </dd>
+              </div>
+              <div>
+                <dt class="text-xs text-base-content/70">Updated</dt>
+                <dd class="mt-0.5 text-sm font-medium">
+                  <.relative_time at={@package.updated_at} />
+                </dd>
+              </div>
+              <div :if={@metadata["license"]}>
+                <dt class="text-xs text-base-content/70">License</dt>
+                <dd class="mt-0.5 text-sm font-medium">{@metadata["license"]}</dd>
+              </div>
+              <div :if={lua_number}>
+                <dt class="text-xs text-base-content/70">Lua</dt>
+                <dd class="mt-0.5 font-mono text-sm font-medium">{lua_number}</dd>
+              </div>
+              <div :if={platforms != []}>
+                <dt class="text-xs text-base-content/70">Platforms</dt>
+                <dd class="mt-0.5 text-sm font-medium">{Enum.join(platforms, ", ")}</dd>
+              </div>
+              <div :if={build_type}>
+                <dt class="text-xs text-base-content/70">Build</dt>
+                <dd class="mt-0.5 text-sm font-medium">{build_type}</dd>
+              </div>
+            </dl>
           </div>
 
           <section
@@ -431,11 +510,12 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                 No active users found.
               </p>
 
-              <div :if={@owner_results != []} class="space-y-1">
+              <fieldset :if={@owner_results != []} class="space-y-1">
+                <legend class="sr-only">New owner</legend>
                 <label
                   :for={user <- @owner_results}
                   id={"owner-option-#{user.id}"}
-                  class="flex cursor-pointer items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 text-sm"
+                  class="flex cursor-pointer items-center gap-3 panel p-3 text-sm"
                 >
                   <input
                     type="radio"
@@ -449,11 +529,12 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                     <span class="ml-2 text-base-content/70">{user.email}</span>
                   </span>
                 </label>
-              </div>
+              </fieldset>
 
               <button
                 type="submit"
                 id="transfer-submit"
+                phx-disable-with="Transferring..."
                 disabled={is_nil(@selected_owner_id)}
                 class="btn btn-sm btn-primary"
               >
@@ -462,52 +543,14 @@ defmodule LuxpkgsWeb.AdminLive.Package do
             </.form>
           </section>
 
-          <div class="grid gap-6 lg:grid-cols-2">
-            <section class="order-2 rounded-box border border-base-300 bg-base-100 lg:order-1">
+          <div class="grid items-start gap-6 lg:grid-cols-2">
+            <section class="order-1 panel min-w-0 lg:order-1">
               <header class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 p-4">
                 <div class="flex items-center gap-2">
                   <h2 class="font-semibold">Source</h2>
                   <span :if={match?({:ok, _}, @source)} class="badge badge-ghost badge-sm md:badge-md">
                     {kind_label(elem(@source, 1).kind)}
                   </span>
-                </div>
-
-                <div :if={@selected_release} class="flex items-center gap-2">
-                  <button
-                    phx-click="navigate_release"
-                    phx-value-direction="prev"
-                    disabled={selected_index(@package, @selected_release) == 0}
-                    aria-label="Older release"
-                    class="btn btn-sm"
-                  >
-                    <.icon name={:chevron_left} type={:outline} class="size-4" />
-                  </button>
-                  <form phx-change="select_release" id="release-select">
-                    <select
-                      name="release"
-                      aria-label="Release"
-                      class="select select-bordered select-sm bg-base-100"
-                    >
-                      <option
-                        :for={release <- Enum.reverse(@package.releases)}
-                        value={release.id}
-                        selected={release.id == @selected_release.id}
-                      >
-                        v{to_string(release.version)}{if release.yanked_at, do: " (yanked)"}
-                      </option>
-                    </select>
-                  </form>
-                  <button
-                    phx-click="navigate_release"
-                    phx-value-direction="next"
-                    disabled={
-                      selected_index(@package, @selected_release) == length(@package.releases) - 1
-                    }
-                    aria-label="Newer release"
-                    class="btn btn-sm"
-                  >
-                    <.icon name={:chevron_right} type={:outline} class="size-4" />
-                  </button>
                 </div>
               </header>
 
@@ -516,45 +559,65 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                   <div class="border-b border-base-300 px-4 py-2 text-xs text-base-content/70">
                     {source.filename}
                   </div>
-                  <div class="max-h-[50vh] overflow-auto bg-base-200/40 p-4 font-mono text-xs leading-5 lg:max-h-[70vh]">
+                  <div
+                    class="max-h-[50vh] overflow-auto bg-base-200/40 p-4 font-mono text-xs leading-5 lg:max-h-[70vh]"
+                    role="region"
+                    aria-label={"Source of #{source.filename}"}
+                    tabindex="0"
+                  >
                     <code class="source-code block whitespace-pre" phx-no-format>{render_source_lines(@source_lines)}</code>
                   </div>
                 <% {:error, reason} -> %>
-                  <div class="p-6 text-sm text-base-content/70">{error_label(reason)}</div>
+                  <div class="flex items-center gap-2 px-4 py-3 text-sm text-base-content/70">
+                    <.icon name={:file_text} type={:outline} class="size-4 shrink-0" />
+                    <span>{error_label(reason)}</span>
+                  </div>
               <% end %>
             </section>
 
-            <section class="order-1 space-y-6 lg:order-2">
-              <div class="rounded-box border border-base-300 bg-base-100 p-4">
-                <h2 class="font-semibold">Package</h2>
-                <dl class="mt-4 grid grid-cols-1 gap-y-2 text-sm sm:grid-cols-[8rem_1fr] sm:gap-y-3">
-                  <dt class="text-base-content/70">Owner</dt>
-                  <dd>{@package.user.username}</dd>
-                  <dt class="text-base-content/70">Status</dt>
-                  <dd>{@package.status}</dd>
-                  <dt class="text-base-content/70">Releases</dt>
-                  <dd>{length(@package.releases)}</dd>
-                  <dt class="text-base-content/70">Downloads</dt>
-                  <dd>
-                    {format_count(Enum.sum(for r <- @package.releases, do: r.download_count))}
-                  </dd>
-                  <dt class="text-base-content/70">Updated</dt>
-                  <dd>{format_date(@package.updated_at)}</dd>
-                  <dt :if={@selected_release} class="text-base-content/70">Selected</dt>
-                  <dd :if={@selected_release}>
-                    v{to_string(@selected_release.version)}
-                    <span :if={@selected_release.yanked_at} class="badge badge-warning badge-xs ml-2">
-                      Yanked
+            <section class="order-2 min-w-0 space-y-6 lg:order-2">
+              <div :if={@package.releases != []} class="panel">
+                <header class="flex items-center justify-between gap-3 border-b border-base-300 p-4">
+                  <h2 class="font-semibold">Releases</h2>
+                  <span class="text-sm text-base-content/70">{release_count(@package)}</span>
+                </header>
+                <div class="divide-y divide-base-300">
+                  <button
+                    :for={release <- Enum.reverse(@package.releases)}
+                    type="button"
+                    phx-click="select_release"
+                    phx-value-release={release.id}
+                    aria-current={release.id == @selected_release.id && "true"}
+                    class={[
+                      "flex w-full items-center justify-between gap-3 p-4 text-left text-sm transition-colors hover:bg-base-200/60 cursor-pointer",
+                      release.id == @selected_release.id && "bg-base-200/60"
+                    ]}
+                  >
+                    <span class="flex min-w-0 flex-col">
+                      <span class="flex flex-wrap items-center gap-2">
+                        <span class="font-medium">v{to_string(release.version)}</span>
+                        <span :if={release.yanked_at} class="badge badge-warning badge-sm">
+                          Yanked
+                        </span>
+                      </span>
+                      <span class="mt-0.5 text-xs text-base-content/70">
+                        <.relative_time at={release.inserted_at} />
+                      </span>
                     </span>
-                  </dd>
-                </dl>
+                    <span class="shrink-0 text-base-content/70">
+                      {format_count(release.download_count)} downloads
+                    </span>
+                  </button>
+                </div>
               </div>
 
-              <div class="rounded-box border border-base-300 bg-base-100 p-4">
+              <div class="panel p-4">
                 <h2 class="font-semibold">Summary</h2>
                 <p class="mt-2 text-sm text-base-content/80">{@package.summary || "No summary"}</p>
-                <div class="divider"></div>
-                <h3 class="font-semibold">Description</h3>
+              </div>
+
+              <div class="panel p-4">
+                <h2 class="font-semibold">Description</h2>
                 <p class="mt-2 text-sm text-base-content/80">
                   {@package.description || "No description"}
                 </p>

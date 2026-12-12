@@ -46,34 +46,49 @@ defmodule LuxpkgsWeb.AdminLive.PackageTest do
     assert html =~ ~s(data-ln="1")
   end
 
-  test "navigates between releases and stops at boundaries", %{conn: conn} do
+  test "switches releases from the list", %{conn: conn} do
     owner = user_fixture()
     scope = user_scope_fixture(owner)
     package = package_fixture(scope, %{name: "release_nav"})
     older = release_fixture(scope, package, %{version: "1.0.0", rockspec: "old_source"})
-    release_fixture(scope, package, %{version: "2.0.0", rockspec: "new_source"})
+    newer = release_fixture(scope, package, %{version: "2.0.0", rockspec: "new_source"})
 
     {:ok, lv, html} = live(admin_conn(conn, :moderator), ~p"/admin/packages/#{package.id}")
 
     assert html =~ "new_source"
     refute html =~ "old_source"
+    assert has_element?(lv, "button[phx-value-release='#{newer.id}'][aria-current='true']")
 
-    html = lv |> element("button[phx-value-direction='prev']") |> render_click()
-
-    assert html =~ "old_source"
-    assert has_element?(lv, "button[phx-value-direction='prev'][disabled]")
-
-    html = lv |> element("button[phx-value-direction='next']") |> render_click()
-
-    assert html =~ "new_source"
-    assert has_element?(lv, "button[phx-value-direction='next'][disabled]")
-
-    html =
-      lv
-      |> element("form#release-select")
-      |> render_change(%{"release" => to_string(older.id)})
+    html = lv |> element("button[phx-value-release='#{older.id}']") |> render_click()
 
     assert html =~ "old_source"
+    refute html =~ "new_source"
+    assert has_element?(lv, "button[phx-value-release='#{older.id}'][aria-current='true']")
+  end
+
+  test "shows the selected release metadata under the title", %{conn: conn} do
+    owner = user_fixture()
+    scope = user_scope_fixture(owner)
+    package = package_fixture(scope, %{name: "metadata_demo"})
+
+    release_fixture(scope, package, %{
+      version: "1.0.0",
+      metadata: %{
+        "license" => "MIT",
+        "lua" => ">= 5.1",
+        "platforms" => ["linux", "!windows", "macosx"],
+        "build_type" => "builtin"
+      }
+    })
+
+    {:ok, _lv, html} = live(admin_conn(conn, :moderator), ~p"/admin/packages/#{package.id}")
+
+    assert html =~ "MIT"
+    assert html =~ "Lua"
+    assert html =~ "&gt;= 5.1"
+    assert html =~ "Linux, macOS"
+    refute html =~ "windows"
+    refute html =~ "builtin build"
   end
 
   test "escapes HTML in the source", %{conn: conn} do
@@ -107,7 +122,7 @@ defmodule LuxpkgsWeb.AdminLive.PackageTest do
 
     assert html =~ "missing_source"
     assert html =~ "The source file is missing."
-    assert html =~ "Package"
+    assert html =~ "Releases"
   end
 
   test "shows a message for packages without releases", %{conn: conn} do

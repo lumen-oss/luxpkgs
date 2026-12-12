@@ -1,6 +1,8 @@
 defmodule LuxpkgsWeb.AdminLive.User do
   use LuxpkgsWeb, :live_view
 
+  import LuxpkgsWeb.AdminComponents
+
   alias Luxpkgs.Accounts
   alias Luxpkgs.Accounts.User
   alias Luxpkgs.Admin.Permissions
@@ -23,13 +25,22 @@ defmodule LuxpkgsWeb.AdminLive.User do
           {:ok,
            socket
            |> assign(page_title: "#{user.username} · Admin", not_found: false)
-           |> assign_user(user)}
+           |> assign(user: user)}
       end
     else
       {:ok,
        socket
        |> put_flash(:error, "You do not have permission to view users.")
        |> redirect(to: ~p"/admin")}
+    end
+  end
+
+  @impl true
+  def handle_params(params, _url, socket) do
+    if socket.assigns.not_found do
+      {:noreply, socket}
+    else
+      {:noreply, assign_user(socket, socket.assigns.user, parse_page(params["page"]))}
     end
   end
 
@@ -69,16 +80,30 @@ defmodule LuxpkgsWeb.AdminLive.User do
      socket
      |> push_event("close_dialog", %{id: "suspend_user_modal"})
      |> put_flash(:info, message)
-     |> assign_user(user)}
+     |> assign_user(user, socket.assigns.page)}
   end
 
-  defp assign_user(socket, user) do
+  @audit_events_limit 50
+
+  defp assign_user(socket, user, page) do
+    package_total = Packages.count_packages_by_user(user)
+    total_pages = max(ceil(package_total / Packages.user_packages_per_page()), 1)
+    page = min(page, total_pages)
+
+    events =
+      Audit.list_events(target_type: "user", target_id: user.id, limit: @audit_events_limit)
+
     assign(socket,
       user: user,
       stats: Packages.owner_stats(user),
       report_count: Moderation.count_reports_by_user(user),
-      packages: Packages.list_packages_by_user(user),
-      events: Audit.list_events(target_type: "user", target_id: user.id, limit: 50)
+      packages: Packages.list_packages_by_user(user, page: page),
+      package_total: package_total,
+      page: page,
+      total_pages: total_pages,
+      events: events,
+      audit_events_limit: @audit_events_limit,
+      events_capped: length(events) == @audit_events_limit
     )
   end
 
@@ -102,16 +127,6 @@ defmodule LuxpkgsWeb.AdminLive.User do
         nil
     end
   end
-
-  defp format_date(nil), do: "-"
-
-  defp format_date(date) do
-    Calendar.strftime(date, "%Y-%m-%d - %H:%M %Z")
-  end
-
-  defp status_badge(:active), do: "badge badge-success badge-sm"
-  defp status_badge(:hidden), do: "badge badge-warning badge-sm"
-  defp status_badge(:removed), do: "badge badge-error badge-sm"
 
   defp admin_label(%User{admin: nil}), do: "No admin role"
 
@@ -148,7 +163,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
     >
       <div
         :if={@not_found}
-        class="mx-auto max-w-lg rounded-box border border-base-300 bg-base-100 p-8 text-center"
+        class="mx-auto max-w-lg panel p-8 text-center"
       >
         <h1 class="text-xl font-bold">User not found</h1>
         <p class="mt-2 text-base-content/70">
@@ -158,7 +173,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
       </div>
 
       <div :if={!@not_found} class="space-y-6">
-        <.link navigate={~p"/admin/users"} class="link link-hover text-sm">
+        <.link navigate={~p"/admin/users"} class="link link-hover inline-block text-sm">
           ← Back to users
         </.link>
 
@@ -182,22 +197,22 @@ defmodule LuxpkgsWeb.AdminLive.User do
         </div>
 
         <div class="grid gap-4 md:grid-cols-3">
-          <div class="rounded-box border border-base-300 bg-base-100 p-4">
+          <div class="panel p-4">
             <p class="text-sm text-base-content/70">Packages</p>
             <p class="text-2xl font-bold">{format_count(@stats.package_count)}</p>
           </div>
-          <div class="rounded-box border border-base-300 bg-base-100 p-4">
+          <div class="panel p-4">
             <p class="text-sm text-base-content/70">Total downloads</p>
             <p class="text-2xl font-bold">{format_count(@stats.download_count)}</p>
           </div>
-          <div class="rounded-box border border-base-300 bg-base-100 p-4">
+          <div class="panel p-4">
             <p class="text-sm text-base-content/70">Reports filed</p>
             <p class="text-2xl font-bold">{format_count(@report_count)}</p>
           </div>
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
-          <section class="rounded-box border border-base-300 bg-base-100 p-4">
+          <section class="panel p-4">
             <h2 class="text-lg font-semibold">Profile</h2>
             <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div>
@@ -210,7 +225,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
               </div>
               <div>
                 <dt class="font-semibold">Joined</dt>
-                <dd>{format_date(@user.inserted_at)}</dd>
+                <dd><.relative_time at={@user.inserted_at} /></dd>
               </div>
               <div>
                 <dt class="font-semibold">Admin role</dt>
@@ -223,12 +238,12 @@ defmodule LuxpkgsWeb.AdminLive.User do
             </dl>
           </section>
 
-          <section class="rounded-box border border-base-300 bg-base-100 p-4">
+          <section class="panel p-4">
             <h2 class="text-lg font-semibold">Suspension</h2>
             <dl :if={User.suspended?(@user)} class="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div>
                 <dt class="font-semibold">Since</dt>
-                <dd>{format_date(@user.suspended_at)}</dd>
+                <dd><.relative_time at={@user.suspended_at} /></dd>
               </div>
               <div class="col-span-2">
                 <dt class="font-semibold">Reason</dt>
@@ -279,6 +294,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
               <:confirm>
                 <button
                   type="submit"
+                  phx-disable-with="Suspending..."
                   class="btn btn-error"
                   disabled={@current_admin.user_id == @user.id}
                 >
@@ -291,6 +307,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
               :if={User.suspended?(@user)}
               type="button"
               phx-click="unsuspend"
+              phx-disable-with="Unsuspending..."
               class="btn btn-primary btn-sm mt-3"
             >
               Unsuspend user
@@ -298,7 +315,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
           </section>
         </div>
 
-        <section class="rounded-box border border-base-300 bg-base-100">
+        <section class="panel">
           <div class="border-b border-base-300 p-4">
             <h2 class="text-lg font-semibold">Packages</h2>
           </div>
@@ -327,18 +344,26 @@ defmodule LuxpkgsWeb.AdminLive.User do
                     </.link>
                   </td>
                   <td>
-                    <span class={status_badge(package.status)}>{package.status}</span>
+                    <span class={status_badge(package.status)}>{status_label(package.status)}</span>
                   </td>
                   <td>{length(package.releases)}</td>
                   <td>{format_count(downloads(package))}</td>
-                  <td>{format_date(package.updated_at)}</td>
+                  <td><.relative_time at={package.updated_at} /></td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <div :if={@total_pages > 1} class="border-t border-base-300 p-4">
+            <.admin_pagination
+              page={@page}
+              total_pages={@total_pages}
+              params={%{}}
+              path={~p"/admin/users/#{@user.id}"}
+            />
+          </div>
         </section>
 
-        <section class="rounded-box border border-base-300 bg-base-100">
+        <section class="panel">
           <div class="border-b border-base-300 p-4">
             <h2 class="text-lg font-semibold">Audit events</h2>
           </div>
@@ -347,7 +372,7 @@ defmodule LuxpkgsWeb.AdminLive.User do
           </p>
           <ul :if={@events != []} class="divide-y divide-base-300">
             <li :for={event <- @events} class="flex flex-wrap items-baseline gap-2 p-4 text-sm">
-              <span class="text-base-content/70">{format_date(event.inserted_at)}</span>
+              <span class="text-base-content/70"><.relative_time at={event.inserted_at} /></span>
               <span class="font-medium">{Catalog.label(event.action)}</span>
               <span class="text-base-content/70">by {event.actor_label}</span>
               <span :if={event.metadata["reason"]} class="text-base-content/70">
@@ -355,6 +380,9 @@ defmodule LuxpkgsWeb.AdminLive.User do
               </span>
             </li>
           </ul>
+          <p :if={@events_capped} class="border-t border-base-300 p-4 text-sm text-base-content/70">
+            Showing the {@audit_events_limit} most recent events.
+          </p>
         </section>
       </div>
     </Layouts.admin>

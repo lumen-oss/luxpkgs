@@ -10,8 +10,10 @@ defmodule LuxpkgsWeb.AdminTotpController do
   def new(conn, _params) do
     case admin_context(conn) do
       {:ok, _user, _admin} ->
+        conn = remember_return_to(conn)
+
         if AdminAuth.destructive_fresh?(get_session(conn, :admin_totp_verified_at)) do
-          redirect(conn, to: ~p"/admin")
+          redirect_after_verify(conn)
         else
           render(conn, :new,
             page_title: "Admin verification",
@@ -33,7 +35,7 @@ defmodule LuxpkgsWeb.AdminTotpController do
             |> put_session(:admin_totp_verified_at, System.os_time(:second))
             |> record_verification(admin, user)
             |> put_flash(:info, "Admin access verified.")
-            |> redirect(to: ~p"/admin")
+            |> redirect_after_verify()
 
           :error ->
             conn
@@ -88,6 +90,34 @@ defmodule LuxpkgsWeb.AdminTotpController do
     conn
     |> put_flash(:error, "Set up two-factor authentication first.")
     |> redirect(to: ~p"/setup-totp")
+  end
+
+  # Keeps the page the admin came from across the verify round trip, like :user_return_to.
+  defp remember_return_to(conn) do
+    case return_path(get_req_header(conn, "referer")) do
+      nil -> conn
+      path -> put_session(conn, :admin_return_to, path)
+    end
+  end
+
+  defp return_path([referer | _]) do
+    case URI.parse(referer) do
+      %URI{path: "/admin" <> _ = path} = uri when path != "/admin/verify" ->
+        if uri.query, do: path <> "?" <> uri.query, else: path
+
+      _ ->
+        nil
+    end
+  end
+
+  defp return_path(_referer), do: nil
+
+  defp redirect_after_verify(conn) do
+    path = get_session(conn, :admin_return_to) || ~p"/admin"
+
+    conn
+    |> delete_session(:admin_return_to)
+    |> redirect(to: path)
   end
 
   defp record_verification(conn, admin, user) do

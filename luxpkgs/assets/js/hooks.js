@@ -78,9 +78,59 @@ const Dialog = {
   },
 };
 
+// Keeps a connection pill honest when the socket drops after first paint.
+const ConnectionStatus = {
+  mounted() {
+    this.update();
+  },
+  disconnected() {
+    this.update();
+  },
+  reconnected() {
+    this.update();
+  },
+  update() {
+    if (!this.liveSocket) return;
+    this.el.dataset.status = this.liveSocket.isConnected() ? "live" : "offline";
+  },
+};
+
+const ResponsiveDetails = {
+  mounted() {
+    this.mq = window.matchMedia("(min-width: 768px)");
+    this.sync = () => {
+      if (this.mq.matches) this.el.open = true;
+    };
+    this.sync();
+    this.mq.addEventListener("change", this.sync);
+  },
+  destroyed() {
+    this.mq.removeEventListener("change", this.sync);
+  },
+};
+
+const UndoToast = {
+  mounted() {
+    this.startTimer();
+  },
+  updated() {
+    this.startTimer();
+  },
+  destroyed() {
+    clearTimeout(this.timer);
+  },
+  startTimer() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.pushEvent("dismiss_undo", {}), 8000);
+  },
+};
+
 export default Hooks = {
   Typewriter: Typewriter,
   CharacterCounter: CharacterCounter,
   Dialog: Dialog,
   ReleaseNavigation: ReleaseNavigation,
+  ConnectionStatus: ConnectionStatus,
+  UndoToast: UndoToast,
+  ResponsiveDetails: ResponsiveDetails,
 }

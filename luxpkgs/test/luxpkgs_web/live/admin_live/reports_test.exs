@@ -53,6 +53,22 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
     assert :binary.match(html, "first_reported") < :binary.match(html, "second_reported")
     assert html =~ ~s(id="report-#{first.id}")
     assert html =~ ~s(id="report-#{second.id}")
+    assert html =~ ~s(id="report-count")
+    assert html =~ "2 reports"
+  end
+
+  test "expands the details of a report", %{conn: conn} do
+    {package, _report} = report_setup()
+    report = report_fixture(user_fixture(), package, %{details: String.duplicate("detail ", 40)})
+
+    {:ok, lv, _html} = live(admin_conn(conn, :moderator), ~p"/admin/reports")
+
+    selector = "#report-#{report.id} button[phx-click='toggle_details']"
+    assert has_element?(lv, selector, "Show more")
+
+    lv |> element(selector) |> render_click()
+
+    assert has_element?(lv, selector, "Show less")
   end
 
   test "filters reports by reason and package", %{conn: conn} do
@@ -144,7 +160,7 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
       |> element("#report-#{report.id} button[phx-click='hide_package']")
       |> render_click()
 
-    assert html =~ "Package hidden. The report remains open."
+    assert html =~ "Hidden #{package.name}. The report remains open."
     assert Repo.get!(Package, package.id).status == :hidden
     assert Moderation.get_report(report.id).status == :open
   end
@@ -153,12 +169,17 @@ defmodule LuxpkgsWeb.AdminLive.ReportsTest do
     {package, report} = report_setup()
     {:ok, lv, _html} = live(admin_conn(conn, :admin), ~p"/admin/reports")
 
+    assert has_element?(
+             lv,
+             "#report-#{report.id} button[onclick='remove_package_modal_#{report.id}.showModal()']"
+           )
+
     html =
       lv
       |> element("#report-#{report.id} button[phx-click='remove_package']")
       |> render_click()
 
-    assert html =~ "Package removed. The report remains open."
+    assert html =~ "Removed #{package.name}. The report remains open."
     assert Repo.get!(Package, package.id).status == :removed
     assert Moderation.get_report(report.id).status == :open
   end

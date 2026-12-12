@@ -81,6 +81,20 @@
     @apply mx-auto w-full px-4 sm:px-6 lg:px-8;
   }
 
+  .panel {
+    @apply rounded-box border border-base-300 bg-base-100;
+  }
+
+  .connection-status > span {
+    display: none;
+  }
+
+  .connection-status[data-status="live"] .connection-live,
+  .connection-status[data-status="connecting"] .connection-connecting,
+  .connection-status[data-status="offline"] .connection-offline {
+    display: inline-flex;
+  }
+
   .panel-collapse {
     display: grid;
     grid-template-rows: 1fr;
@@ -448,4 +462,24 @@
   text-align: right;
   user-select: none;
   font-variant-numeric: tabular-nums;
+}
+
+/* daisyUI drops the popover hiding rule from the vendored build, so closed menus stayed painted. */
+@layer utilities {
+  .dropdown [popover]:not(:popover-open) {
+    display: none;
+  }
+
+  /* Admin mobile touch targets sit in the utilities layer so they beat daisyUI's field sizes. */
+  @media (max-width: 47.9375rem) {
+    #admin-main :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+      min-height: 2.75rem;
+      font-size: 1rem;
+    }
+
+    #admin-main .menu :is(li > a, li > button),
+    #admin-main .btn {
+      min-height: 2.75rem;
+    }
+  }
 }

@@ -1,6 +1,8 @@
 defmodule LuxpkgsWeb.AdminLive.Audit do
   use LuxpkgsWeb, :live_view
 
+  import LuxpkgsWeb.AdminComponents
+
   alias Luxpkgs.Admin.Permissions
   alias Luxpkgs.Audit
   alias Luxpkgs.Audit.Catalog
@@ -17,6 +19,7 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
       {:ok,
        assign(socket,
          page_title: "Audit log",
+         live: connected?(socket),
          actors: Audit.list_actors(),
          target_types: ~w(admin package release report user),
          ranges: [{"24h", 1}, {"7d", 7}, {"30d", 30}, {"90d", 90}, {"All", nil}]
@@ -44,15 +47,15 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
   @impl true
   def handle_event("filter", params, socket) do
     clean =
-      params
-      |> Map.take(~w(q type action actor target_type from to))
-      |> Enum.reject(fn {key, value} ->
-        value in [nil, ""] or
-          (key == "type" and value == "all") or
-          (key == "action" and value == "all") or
-          (key == "target_type" and value == "all")
-      end)
-      |> Map.new()
+      clean_params(params, %{
+        "q" => "",
+        "type" => "all",
+        "action" => "all",
+        "actor" => "",
+        "target_type" => "all",
+        "from" => "",
+        "to" => ""
+      })
 
     {:noreply, push_patch(socket, to: ~p"/admin/audit?#{clean}")}
   end
@@ -201,23 +204,6 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
     ~p"/admin/audit?#{params}"
   end
 
-  defp format_age(nil), do: "unknown"
-
-  defp format_age(datetime) do
-    seconds = max(DateTime.diff(DateTime.utc_now(), datetime, :second), 0)
-
-    cond do
-      seconds < 60 -> "just now"
-      seconds < 3_600 -> "#{div(seconds, 60)}m ago"
-      seconds < 86_400 -> "#{div(seconds, 3_600)}h ago"
-      seconds < 604_800 -> "#{div(seconds, 86_400)}d ago"
-      true -> Calendar.strftime(datetime, "%b %d")
-    end
-  end
-
-  defp format_datetime(nil), do: "-"
-  defp format_datetime(datetime), do: Calendar.strftime(datetime, "%b %d, %Y at %H:%M:%S UTC")
-
   defp day_label(date) do
     today = Date.utc_today()
 
@@ -324,10 +310,24 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-3 text-sm text-base-content/70">
-            <span class="inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
-              <span class="size-1.5 animate-pulse rounded-full bg-success"></span> Live
+            <span
+              id="audit-connection"
+              phx-hook="ConnectionStatus"
+              data-status={if @live, do: "live", else: "connecting"}
+              role="status"
+              class="connection-status"
+            >
+              <span class="connection-live items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
+                <span class="size-1.5 animate-pulse rounded-full bg-success"></span> Live
+              </span>
+              <span class="connection-connecting items-center gap-1.5 rounded-full border border-base-300 bg-base-200 px-2.5 py-1 text-xs font-medium text-base-content/60">
+                <span class="size-1.5 rounded-full bg-base-content/40"></span> Connecting
+              </span>
+              <span class="connection-offline items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning">
+                <span class="size-1.5 rounded-full bg-warning"></span> Offline
+              </span>
             </span>
-            <span>{length(@events)} loaded</span>
+            <span aria-live="polite">Showing {length(@events)}</span>
           </div>
         </div>
 
@@ -339,6 +339,7 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
             <.link
               :for={{label, days} <- @ranges}
               patch={range_path(@filters, days)}
+              aria-current={if(active_range?(@filters, days), do: "true")}
               class={[
                 "btn btn-xs",
                 if(active_range?(@filters, days), do: "btn-primary", else: "btn-ghost")
@@ -348,121 +349,128 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
             </.link>
           </div>
 
-          <.form for={%{}} id="admin-audit-filters" phx-change="filter" class="space-y-3">
-            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_10rem_14rem_auto]">
-              <input
-                type="search"
-                name="q"
-                value={@filters.q}
-                placeholder="Search actor, action, target, note..."
-                aria-label="Search audit events"
-                phx-debounce="300"
-                class="input input-bordered w-full bg-base-100"
-              />
-              <select
-                name="type"
-                aria-label="Filter by type"
-                class="select select-bordered w-full bg-base-100"
-              >
-                <option value="all" selected={@filters.type == "all"}>All types</option>
-                <option
-                  :for={type <- Event.types()}
-                  value={type}
-                  selected={@filters.type == to_string(type)}
+          <.filter_disclosure
+            id="admin-audit-filters-disclosure"
+            count={
+              active_filter_count(@filters, %{
+                q: "",
+                type: "all",
+                action: "all",
+                actor: "",
+                target_type: "all",
+                from: "",
+                to: ""
+              })
+            }
+          >
+            <.form for={%{}} id="admin-audit-filters" phx-change="filter" class="space-y-3">
+              <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_10rem_14rem_auto]">
+                <input
+                  type="search"
+                  name="q"
+                  value={@filters.q}
+                  placeholder="Search actor, action, target, note..."
+                  aria-label="Search audit events"
+                  phx-debounce="300"
+                  class="input input-bordered w-full bg-base-100"
+                />
+                <select
+                  name="type"
+                  aria-label="Filter by type"
+                  class="select select-bordered w-full bg-base-100"
                 >
-                  {type_name(type)}
-                </option>
-              </select>
-              <select
-                name="action"
-                aria-label="Filter by action"
-                class="select select-bordered w-full bg-base-100"
-              >
-                <option value="all" selected={@filters.action == "all"}>All actions</option>
-                <optgroup :for={group <- Catalog.groups()} label={group.label}>
+                  <option value="all" selected={@filters.type == "all"}>All types</option>
                   <option
-                    :for={action <- group.actions}
-                    value={action.action}
-                    selected={@filters.action == action.action}
+                    :for={type <- Event.types()}
+                    value={type}
+                    selected={@filters.type == to_string(type)}
                   >
-                    {action.label}
+                    {type_name(type)}
                   </option>
-                </optgroup>
-              </select>
-              <.link
-                :if={filtered?(@filters)}
-                patch={~p"/admin/audit"}
-                class="btn btn-ghost"
-              >
-                <.icon name={:x} type={:outline} class="size-4" /> Clear
-              </.link>
-            </div>
-
-            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_10rem_9rem_9rem]">
-              <input
-                type="text"
-                name="actor"
-                value={@filters.actor}
-                placeholder="Filter by actor"
-                aria-label="Filter by actor"
-                list="audit-actors"
-                phx-debounce="300"
-                class="input input-bordered w-full bg-base-100"
-              />
-              <datalist id="audit-actors">
-                <option :for={actor <- @actors} value={actor}>{actor}</option>
-              </datalist>
-              <select
-                name="target_type"
-                aria-label="Filter by target type"
-                class="select select-bordered w-full bg-base-100"
-              >
-                <option value="all" selected={@filters.target_type == "all"}>All targets</option>
-                <option
-                  :for={target_type <- @target_types}
-                  value={target_type}
-                  selected={@filters.target_type == target_type}
+                </select>
+                <select
+                  name="action"
+                  aria-label="Filter by action"
+                  class="select select-bordered w-full bg-base-100"
                 >
-                  {String.capitalize(target_type)}
-                </option>
-              </select>
-              <input
-                type="date"
-                name="from"
-                value={@filters.from}
-                aria-label="From date"
-                class="input input-bordered w-full bg-base-100"
-              />
-              <input
-                type="date"
-                name="to"
-                value={@filters.to}
-                aria-label="To date"
-                class="input input-bordered w-full bg-base-100"
-              />
-            </div>
-          </.form>
+                  <option value="all" selected={@filters.action == "all"}>All actions</option>
+                  <optgroup :for={group <- Catalog.groups()} label={group.label}>
+                    <option
+                      :for={action <- group.actions}
+                      value={action.action}
+                      selected={@filters.action == action.action}
+                    >
+                      {action.label}
+                    </option>
+                  </optgroup>
+                </select>
+                <.link
+                  :if={filtered?(@filters)}
+                  patch={~p"/admin/audit"}
+                  class="btn btn-ghost"
+                >
+                  <.icon name={:x} type={:outline} class="size-4" /> Clear
+                </.link>
+              </div>
+
+              <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_10rem_9rem_9rem]">
+                <input
+                  type="text"
+                  name="actor"
+                  value={@filters.actor}
+                  placeholder="Filter by actor"
+                  aria-label="Filter by actor"
+                  list="audit-actors"
+                  phx-debounce="300"
+                  class="input input-bordered w-full bg-base-100"
+                />
+                <datalist id="audit-actors">
+                  <option :for={actor <- @actors} value={actor}>{actor}</option>
+                </datalist>
+                <select
+                  name="target_type"
+                  aria-label="Filter by target type"
+                  class="select select-bordered w-full bg-base-100"
+                >
+                  <option value="all" selected={@filters.target_type == "all"}>All targets</option>
+                  <option
+                    :for={target_type <- @target_types}
+                    value={target_type}
+                    selected={@filters.target_type == target_type}
+                  >
+                    {String.capitalize(target_type)}
+                  </option>
+                </select>
+                <input
+                  type="date"
+                  name="from"
+                  value={@filters.from}
+                  aria-label="From date"
+                  class="input input-bordered w-full bg-base-100"
+                />
+                <input
+                  type="date"
+                  name="to"
+                  value={@filters.to}
+                  aria-label="To date"
+                  class="input input-bordered w-full bg-base-100"
+                />
+              </div>
+            </.form>
+          </.filter_disclosure>
         </div>
 
-        <div
+        <.empty_state
           :if={@events == []}
-          class="rounded-box border border-dashed border-base-300 bg-base-100 p-8 text-center"
-        >
-          <div class="mx-auto flex size-10 items-center justify-center rounded-full bg-base-200 text-base-content/50">
-            <.icon name={:file_text} type={:outline} class="size-5" />
-          </div>
-          <h2 class="mt-3 text-lg font-semibold">
-            {if filtered?(@filters),
+          icon={:file_text}
+          title={
+            if filtered?(@filters),
               do: "No audit events match these filters.",
-              else: "No audit events recorded yet."}
-          </h2>
-          <p :if={filtered?(@filters)} class="mt-1 text-sm text-base-content/70">
-            Try a wider date range or clear a filter.
-          </p>
-          <.link :if={filtered?(@filters)} patch={~p"/admin/audit"} class="btn btn-sm mt-4">
-            Clear filters
-          </.link>
-        </div>
+              else: "No audit events recorded yet."
+          }
+          hint={if filtered?(@filters), do: "Try a wider date range or clear a filter."}
+          clear={if filtered?(@filters), do: ~p"/admin/audit"}
+        />
 
         <div :if={@events != []} class="space-y-6">
           <section :for={{date, events} <- @groups} class="space-y-3">
@@ -480,7 +488,7 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
                   ]}>
                     <.icon name={type_icon(event.type)} type={:outline} class="size-4" />
                   </span>
-                  <article class="rounded-box border border-base-300 bg-base-100 p-4">
+                  <article class="panel p-4">
                     <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                         <span class={type_badge(event.type)}>{type_label(event.type)}</span>
@@ -566,6 +574,7 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
                               >{value}</p>
                               <pre
                                 :if={!is_binary(value)}
+                                tabindex="0"
                                 class="overflow-x-auto rounded-box bg-base-300/50 p-2 text-xs"
                                 phx-no-format
                               >{inspect(value, pretty: true)}</pre>

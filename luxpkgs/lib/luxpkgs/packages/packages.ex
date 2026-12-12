@@ -85,26 +85,59 @@ defmodule Luxpkgs.Packages do
   Returns package and download totals for a user, including hidden and removed packages.
   """
   def owner_stats(%User{id: user_id}) do
-    Package
-    |> join(:left, [p], r in Luxpkgs.Packages.Release, on: r.package_id == p.id)
-    |> where([p], p.user_id == ^user_id)
-    |> select([p, r], %{
-      package_count: count(p.id, :distinct),
-      download_count: coalesce(sum(r.download_count), 0)
-    })
-    |> Repo.one()
+    case owner_stats_for([user_id]) do
+      %{^user_id => stats} -> stats
+      _ -> %{package_count: 0, download_count: 0}
+    end
   end
 
   @doc """
-  Returns all packages owned by a user, including hidden and removed packages.
+  Returns package and download totals per owner in a single query.
   """
-  def list_packages_by_user(%User{id: user_id}) do
+  def owner_stats_for(user_ids) when is_list(user_ids) do
+    Package
+    |> join(:left, [p], r in Luxpkgs.Packages.Release, on: r.package_id == p.id)
+    |> where([p], p.user_id in ^user_ids)
+    |> group_by([p], p.user_id)
+    |> select([p, r], {
+      p.user_id,
+      count(p.id, :distinct),
+      coalesce(sum(r.download_count), 0)
+    })
+    |> Repo.all()
+    |> Map.new(fn {user_id, package_count, download_count} ->
+      {user_id, %{package_count: package_count, download_count: download_count}}
+    end)
+  end
+
+  @user_packages_per_page 20
+
+  @doc """
+  Number of packages shown per page on the admin user detail.
+  """
+  def user_packages_per_page, do: @user_packages_per_page
+
+  @doc """
+  Returns all packages owned by a user, including hidden and removed packages.
+  Results are paginated.
+  """
+  def list_packages_by_user(%User{id: user_id}, opts \\ []) do
+    page = max(Keyword.get(opts, :page, 1), 1)
+
     Package
     |> where([p], p.user_id == ^user_id)
     |> order_by([p], desc: p.updated_at, desc: p.id)
+    |> limit(@user_packages_per_page)
+    |> offset(^((page - 1) * @user_packages_per_page))
     |> preload(:releases)
     |> Repo.all()
     |> Enum.map(&sort_releases/1)
+  end
+
+  def count_packages_by_user(%User{id: user_id}) do
+    Package
+    |> where([p], p.user_id == ^user_id)
+    |> Repo.aggregate(:count, :id)
   end
 
   @doc """
@@ -113,12 +146,12 @@ defmodule Luxpkgs.Packages do
   username, plus status and featured filters.
   """
   def list_packages_admin(opts \\ []) do
-    page_size = 20
+    page_size = 50
     page = max(Keyword.get(opts, :page, 1), 1)
     search = opts |> Keyword.get(:search, "") |> to_string() |> String.trim()
 
     query =
-      Package
+      from(p in Package, as: :package)
       |> join(:inner, [p], u in User, on: u.id == p.user_id)
       |> filter_admin_status(Keyword.get(opts, :status, "all"))
       |> filter_admin_featured(Keyword.get(opts, :featured, "all"))
@@ -128,7 +161,7 @@ defmodule Luxpkgs.Packages do
 
     packages =
       query
-      |> order_by([p], desc: p.updated_at)
+      |> order_admin_packages(Keyword.get(opts, :sort, "updated"))
       |> limit(^page_size)
       |> offset(^((page - 1) * page_size))
       |> preload([:user, :releases])
@@ -155,6 +188,7 @@ defmodule Luxpkgs.Packages do
             packages: count(p.id),
             active_packages: filter(count(p.id), p.status == :active),
             hidden_packages: filter(count(p.id), p.status == :hidden),
+            removed_packages: filter(count(p.id), p.status == :removed),
             featured_packages: filter(count(p.id), not is_nil(p.featured_at))
           }
       )
@@ -192,6 +226,37 @@ defmodule Luxpkgs.Packages do
   defp filter_admin_featured(query, "true"), do: where(query, [p], not is_nil(p.featured_at))
   defp filter_admin_featured(query, "false"), do: where(query, [p], is_nil(p.featured_at))
   defp filter_admin_featured(query, _featured), do: query
+
+  defp order_admin_packages(query, "name"), do: order_by(query, [p], asc: p.name, asc: p.id)
+
+  defp order_admin_packages(query, "downloads") do
+    order_by(
+      query,
+      [p],
+      desc:
+        subquery(
+          from r in Luxpkgs.Packages.Release,
+            where: r.package_id == parent_as(:package).id,
+            select: coalesce(sum(r.download_count), 0)
+        )
+    )
+  end
+
+  defp order_admin_packages(query, "releases") do
+    order_by(
+      query,
+      [p],
+      desc:
+        subquery(
+          from r in Luxpkgs.Packages.Release,
+            where: r.package_id == parent_as(:package).id,
+            select: count(r.id)
+        )
+    )
+  end
+
+  defp order_admin_packages(query, _sort),
+    do: order_by(query, [p], desc: p.updated_at, desc: p.id)
 
   @doc """
   Returns curated featured packages ordered by most recently featured.

@@ -40,7 +40,8 @@
     <main
       id="admin-main"
       tabindex="-1"
-      class="flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-6 md:pb-8 lg:p-8"
+      class="flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-6 md:pb-8 lg:p-8 transition-all duration-500 ease-in-out opacity-0 phx-page-loading:opacity-0 motion-reduce:transition-none motion-reduce:opacity-100"
+      phx-mounted={JS.remove_class("opacity-0")}
     >
       {render_slot(@inner_block)}
     </main>
