@@ -187,6 +187,11 @@ const CountdownToast = {
     this.text = text;
     this.remaining = this.duration;
     this.el.classList.remove("flash-paused", "flash-leaving");
+    this.el.querySelectorAll(".flash-ring--drain").forEach((ring) => {
+      ring.style.animation = "none";
+      void ring.offsetWidth;
+      ring.style.animation = "";
+    });
     clearTimeout(this.timer);
     this.timer = null;
     if (!document.hidden) this.start();
@@ -203,22 +208,6 @@ const CountdownToast = {
   },
 };
 
-const UndoToast = {
-  mounted() {
-    this.startTimer();
-  },
-  updated() {
-    this.startTimer();
-  },
-  destroyed() {
-    clearTimeout(this.timer);
-  },
-  startTimer() {
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.pushEvent("dismiss_undo", {}), 8000);
-  },
-};
-
 export default Hooks = {
   Typewriter: Typewriter,
   CharacterCounter: CharacterCounter,
@@ -226,6 +215,5 @@ export default Hooks = {
   ReleaseNavigation: ReleaseNavigation,
   ConnectionStatus: ConnectionStatus,
   CountdownToast: CountdownToast,
-  UndoToast: UndoToast,
   ResponsiveDetails: ResponsiveDetails,
 }
