@@ -68,7 +68,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
             nil ->
               socket = assign(socket, :undo, nil)
 
-              {:noreply, put_flash(socket, :info, success_message(action, package))}
+              {:noreply, put_flash(socket, :success, success_message(action, package))}
 
             undo ->
               {:noreply, assign(socket, :undo, undo)}
@@ -95,12 +95,14 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
   defp moderate("unfeature", admin, package), do: Packages.unfeature_package(admin, package)
 
   defp success_message("hide", package), do: "Hidden #{package.name}."
-  defp success_message("unhide", package), do: "Unhidden #{package.name}."
+  defp success_message("unhide", package), do: "Package visible|#{package.name} is visible again."
 
   defp success_message("remove", package),
-    do: "Removed #{package.name}. Restore it from the Removed filter."
+    do: "Package removed|#{package.name} is in the Removed filter."
 
-  defp success_message("restore", package), do: "Restored #{package.name}."
+  defp success_message("restore", package),
+    do: "Package restored|#{package.name} is back in the index."
+
   defp success_message("feature", package), do: "Featured #{package.name}."
   defp success_message("unfeature", package), do: "Unfeatured #{package.name}."
 

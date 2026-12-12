@@ -34,7 +34,7 @@ defmodule LuxpkgsWeb.AdminTotpController do
             conn
             |> put_session(:admin_totp_verified_at, System.os_time(:second))
             |> record_verification(admin, user)
-            |> put_flash(:info, "Admin access verified.")
+            |> put_flash(:success, "Verified|Admin access granted.")
             |> redirect_after_verify()
 
           :error ->

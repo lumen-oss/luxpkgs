@@ -53,7 +53,7 @@ defmodule LuxpkgsWeb.UserOauth do
           {:ok, user} ->
             if Luxpkgs.Accounts.User.has_totp?(user) do
               conn
-              |> put_flash(:info, "Account created successfully.")
+              |> put_flash(:success, "Account created|Your account is ready.")
               |> LuxpkgsWeb.UserAuth.log_in_user(user)
             else
               conn
@@ -66,7 +66,10 @@ defmodule LuxpkgsWeb.UserOauth do
             Logger.error(inspect(changeset))
 
             conn
-            |> put_flash(:error, "Authentication succeeded, but failed to create user.")
+            |> put_flash(
+              :error,
+              "Account not created|Authentication succeeded, but we could not create your account."
+            )
             |> redirect(to: ~p"/")
         end
     end
@@ -98,7 +101,7 @@ defmodule LuxpkgsWeb.UserOauth do
         {:ok, user} ->
           if Luxpkgs.Accounts.User.has_totp?(user) do
             conn
-            |> put_flash(:info, "Account created successfully.")
+            |> put_flash(:success, "Account created|Your account is ready.")
             |> LuxpkgsWeb.UserAuth.log_in_user(user)
           else
             conn

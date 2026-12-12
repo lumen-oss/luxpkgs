@@ -40,7 +40,7 @@ defmodule LuxpkgsWeb.Layouts do
       </footer>
     </div>
 
-    <.flash_group flash={@flash} />
+    <.flash_group flash={@flash} class="top-20 md:top-24" />
     """
   end
 
@@ -53,39 +53,52 @@ defmodule LuxpkgsWeb.Layouts do
   """
   attr(:flash, :map, required: true, doc: "the map of flash messages")
   attr(:id, :string, default: "flash-group", doc: "the optional id of flash container")
+  attr(:class, :string, default: nil, doc: "the positioning classes for the toast stack")
 
   def flash_group(assigns) do
     ~H"""
-    <div id={@id} aria-live="polite">
-      <.flash kind={:info} flash={@flash} phx-mounted={show("#flash-info")} />
+    <div id={@id} class={["toast toast-top toast-end z-50", @class]}>
+      <.flash
+        kind={:info}
+        flash={@flash}
+        phx-hook="CountdownToast"
+        data-dismiss-event="lv:clear-flash"
+        data-flash-key="info"
+        data-dismiss-after="8000"
+        phx-mounted={show("#flash-info")}
+      />
+      <.flash
+        kind={:success}
+        flash={@flash}
+        phx-hook="CountdownToast"
+        data-dismiss-event="lv:clear-flash"
+        data-flash-key="success"
+        data-dismiss-after="8000"
+        phx-mounted={show("#flash-success")}
+      />
+      <.flash kind={:warning} flash={@flash} phx-mounted={show("#flash-warning")} />
       <.flash kind={:error} flash={@flash} phx-mounted={show("#flash-error")} />
 
       <.flash
         id="client-error"
         kind={:error}
-        title={gettext("We can't find the internet")}
+        title={gettext("Connection lost")}
         phx-disconnected={show(".phx-client-error #client-error") |> JS.remove_attribute("hidden")}
         phx-connected={hide("#client-error") |> JS.set_attribute({"hidden", ""})}
         hidden
       >
-        {gettext("Attempting to reconnect")}
-        <%!-- <span class="inline-flex items-baseline"> --%>
-        <%!--   <.icon name={:refresh} type={:outline} class="ml-1 size-3 motion-safe:animate-spin" /> --%>
-        <%!-- </span> --%>
+        {gettext("We can't find the internet. Attempting to reconnect.")}
       </.flash>
 
       <.flash
         id="server-error"
         kind={:error}
-        title={gettext("Something went wrong!")}
+        title={gettext("Server error")}
         phx-disconnected={show(".phx-server-error #server-error") |> JS.remove_attribute("hidden")}
         phx-connected={hide("#server-error") |> JS.set_attribute({"hidden", ""})}
         hidden
       >
-        {gettext("Hang in there while we get back on track")}
-        <%!-- <span class="inline-flex items-baseline"> --%>
-        <%!--   <.icon name={:refresh} type={:outline} class="ml-1 size-3 motion-safe:animate-spin" /> --%>
-        <%!-- </span> --%>
+        {gettext("Something went wrong. Hang in there while we get back on track.")}
       </.flash>
     </div>
     """
