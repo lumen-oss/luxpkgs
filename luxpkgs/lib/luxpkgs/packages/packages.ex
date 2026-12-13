@@ -79,7 +79,7 @@ defmodule Luxpkgs.Packages do
   end
 
   defp maybe_active_only(query, true), do: query
-  defp maybe_active_only(query, false), do: where(query, [p], p.status == :active)
+  defp maybe_active_only(query, false), do: visible(query)
 
   @doc """
   Returns package and download totals for a user, including hidden and removed packages.
@@ -187,11 +187,11 @@ defmodule Luxpkgs.Packages do
   defp filter_admin_status(query, "active"), do: where(query, [p], p.status == :active)
   defp filter_admin_status(query, "hidden"), do: where(query, [p], p.status == :hidden)
   defp filter_admin_status(query, "removed"), do: where(query, [p], p.status == :removed)
-  defp filter_admin_status(query, _status), do: query
+  defp filter_admin_status(query, "all"), do: query
 
   defp filter_admin_featured(query, "true"), do: where(query, [p], not is_nil(p.featured_at))
   defp filter_admin_featured(query, "false"), do: where(query, [p], is_nil(p.featured_at))
-  defp filter_admin_featured(query, _featured), do: query
+  defp filter_admin_featured(query, "all"), do: query
 
   @doc """
   Returns curated featured packages ordered by most recently featured.
@@ -507,7 +507,7 @@ defmodule Luxpkgs.Packages do
         {:error, :insufficient_permissions}
 
       not deleted_owner?(package) ->
-        {:error, :invalid_owner}
+        {:error, :owner_active}
 
       new_owner.id == package.user_id or new_owner.provider == "deleted" ->
         {:error, :invalid_target}
