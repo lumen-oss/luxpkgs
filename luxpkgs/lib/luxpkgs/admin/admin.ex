@@ -6,7 +6,7 @@ defmodule Luxpkgs.Admin.Admin do
 
   schema "admins" do
     field :role, Ecto.Enum, values: @roles
-    field :active, :boolean, default: true
+    field :active, :boolean, default: false
 
     belongs_to :user, Luxpkgs.Accounts.User
 

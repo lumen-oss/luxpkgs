@@ -10,6 +10,20 @@ defmodule Luxpkgs.AdminTest do
 
   import Luxpkgs.AccountsFixtures
 
+  describe "admin records" do
+    test "start inactive without an explicit flag" do
+      user = user_fixture()
+
+      admin =
+        %AdminRecord{}
+        |> AdminRecord.changeset(%{user_id: user.id, role: :admin})
+        |> Repo.insert!()
+
+      refute admin.active
+      refute Luxpkgs.Admin.Permissions.can?(admin, :view_packages)
+    end
+  end
+
   describe "grant_by_user_id/2" do
     test "grants the admin role" do
       user = user_fixture()
