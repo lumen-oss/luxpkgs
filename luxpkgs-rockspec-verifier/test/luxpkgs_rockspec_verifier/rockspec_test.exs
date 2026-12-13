@@ -11,6 +11,17 @@ defmodule LuxpkgsRockspecVerifier.RockspecTest do
   build = { type = "builtin" }
   """
 
+  @memory_bomb """
+  rockspec_format = "3.0"
+  package = "my-package"
+  version = "1.0.0"
+  source = { url = "https://example.com/pkg.tar.gz" }
+  build = { type = "builtin" }
+  local s = "a"
+  for i = 1, 24 do s = s .. s end
+  description = { summary = s }
+  """
+
   describe "valid rockspecs" do
     test "passes with all valid fields and https URL" do
       assert Rockspec.verify(@valid_rockspec, %{
@@ -141,6 +152,24 @@ defmodule LuxpkgsRockspecVerifier.RockspecTest do
                expected_version: "1.0.0"
              })
     end
+
+    test "rejects an oversized expected_name" do
+      name = String.duplicate("a", 129)
+
+      rockspec = """
+      rockspec_format = "3.0"
+      package = "#{name}"
+      version = "1.0.0"
+      source = { url = "https://example.com/x.tar.gz" }
+      build = { type = "builtin" }
+      """
+
+      refute Rockspec.verify(rockspec, %{expected_name: name, expected_version: "1.0.0"})
+    end
+
+    test "rejects non-binary expected_name" do
+      refute Rockspec.verify(@valid_rockspec, %{expected_name: nil, expected_version: "1.0.0"})
+    end
   end
 
   describe "expected_version validation - denied" do
@@ -181,6 +210,20 @@ defmodule LuxpkgsRockspecVerifier.RockspecTest do
                expected_name: "my-package",
                expected_version: "1 .0.0"
              })
+    end
+
+    test "rejects an oversized expected_version" do
+      version = "1.0.0-" <> String.duplicate("a", 60)
+
+      rockspec = """
+      rockspec_format = "3.0"
+      package = "my-package"
+      version = "#{version}"
+      source = { url = "https://example.com/x.tar.gz" }
+      build = { type = "builtin" }
+      """
+
+      refute Rockspec.verify(rockspec, %{expected_name: "my-package", expected_version: version})
     end
   end
 
@@ -257,6 +300,34 @@ defmodule LuxpkgsRockspecVerifier.RockspecTest do
       """
 
       refute Rockspec.verify(rockspec, %{expected_name: "pkg", expected_version: "1.0.0"})
+    end
+
+    test "rejects base functions such as type()" do
+      rockspec = """
+      rockspec_format = "3.0"
+      package = "pkg"
+      version = "1.0.0"
+      source = { url = "https://example.com/pkg.tar.gz" }
+      build = { type = "builtin" }
+      x = type(1)
+      """
+
+      refute Rockspec.verify(rockspec, %{expected_name: "pkg", expected_version: "1.0.0"})
+    end
+
+    test "rejects string library functions and string method calls" do
+      for call <- ["string.rep(\"a\", 10)", "(\"a\"):rep(10)"] do
+        rockspec = """
+        rockspec_format = "3.0"
+        package = "pkg"
+        version = "1.0.0"
+        source = { url = "https://example.com/pkg.tar.gz" }
+        build = { type = "builtin" }
+        description = { summary = #{call} }
+        """
+
+        refute Rockspec.verify(rockspec, %{expected_name: "pkg", expected_version: "1.0.0"})
+      end
     end
   end
 
@@ -520,6 +591,13 @@ defmodule LuxpkgsRockspecVerifier.RockspecTest do
       refute Rockspec.verify(rockspec, %{expected_name: "my-package", expected_version: "1.0.0"})
     end
 
+    test "rejects Lua string doubling that exceeds the memory cap" do
+      refute Rockspec.verify(@memory_bomb, %{
+               expected_name: "my-package",
+               expected_version: "1.0.0"
+             })
+    end
+
     test "rejects Lua that defines fields as strings instead of tables" do
       rockspec = """
       rockspec_format = "3.0"
@@ -542,6 +620,43 @@ defmodule LuxpkgsRockspecVerifier.RockspecTest do
       """
 
       refute Rockspec.verify(rockspec, %{expected_name: "my-package", expected_version: "1.0.0"})
+    end
+  end
+
+  describe "memory exhaustion protection" do
+    test "parse rejects Lua string doubling that exceeds the memory cap" do
+      assert {:error} = Rockspec.parse(@memory_bomb)
+    end
+
+    test "verify_with_metadata returns error on memory overflow" do
+      assert :error =
+               Rockspec.verify_with_metadata(@memory_bomb, %{
+                 expected_name: "my-package",
+                 expected_version: "1.0.0"
+               })
+    end
+
+    test "subsequent verification succeeds after a memory overflow" do
+      refute Rockspec.verify(@memory_bomb, %{
+               expected_name: "my-package",
+               expected_version: "1.0.0"
+             })
+
+      assert Rockspec.verify(@valid_rockspec, %{
+               expected_name: "my-package",
+               expected_version: "1.0.0"
+             })
+    end
+
+    test "handles concurrent memory overflows and valid rockspecs independently" do
+      attrs = %{expected_name: "my-package", expected_version: "1.0.0"}
+
+      results =
+        [@valid_rockspec, @memory_bomb, @valid_rockspec, @memory_bomb]
+        |> Task.async_stream(&Rockspec.verify(&1, attrs), max_concurrency: 4, timeout: 5_000)
+        |> Enum.map(fn {:ok, result} -> result end)
+
+      assert results == [true, false, true, false]
     end
   end
 
@@ -615,6 +730,125 @@ defmodule LuxpkgsRockspecVerifier.RockspecTest do
       assert {:ok, parsed} = Rockspec.parse(rockspec)
       assert parsed.summary == "Legacy summary"
       assert parsed.description == "Legacy description"
+    end
+
+    test "bounds metadata strings inflated by Lua" do
+      rockspec = """
+      rockspec_format = "3.0"
+      package = "meta"
+      version = "1.0.0"
+      source = { url = "https://example.com/meta.tar.gz" }
+      build = { type = "builtin" }
+      description = { summary = "#{String.duplicate("a", 9_000)}" }
+      """
+
+      assert {:ok, metadata} =
+               Rockspec.verify_with_metadata(rockspec, %{
+                 expected_name: "meta",
+                 expected_version: "1.0.0"
+               })
+
+      assert byte_size(metadata["summary"]) == 8_192
+    end
+
+    test "truncates multibyte strings on character boundaries" do
+      rockspec = """
+      rockspec_format = "3.0"
+      package = "meta"
+      version = "1.0.0"
+      source = { url = "https://example.com/meta.tar.gz" }
+      build = { type = "builtin" }
+      description = { summary = "#{String.duplicate("\u20AC", 3_000)}" }
+      """
+
+      assert {:ok, metadata} =
+               Rockspec.verify_with_metadata(rockspec, %{
+                 expected_name: "meta",
+                 expected_version: "1.0.0"
+               })
+
+      assert String.valid?(metadata["summary"])
+      assert byte_size(metadata["summary"]) == 8_190
+      assert String.length(metadata["summary"]) == 2_730
+    end
+
+    test "filters invalid UTF-8 metadata strings" do
+      rockspec = ~S"""
+      rockspec_format = "3.0"
+      package = "meta"
+      version = "1.0.0"
+      source = { url = "https://example.com/meta.tar.gz" }
+      build = { type = "builtin" }
+      description = { summary = "\255", license = "\255", labels = { "\255", "ok" } }
+      dependencies = { "\255", "ok" }
+      """
+
+      assert {:ok, metadata} =
+               Rockspec.verify_with_metadata(rockspec, %{
+                 expected_name: "meta",
+                 expected_version: "1.0.0"
+               })
+
+      refute Map.has_key?(metadata, "summary")
+      refute Map.has_key?(metadata, "license")
+      assert metadata["labels"] == ["ok"]
+      assert metadata["dependencies"] == ["ok"]
+    end
+
+    test "bounds metadata lists inflated by Lua" do
+      rockspec = """
+      rockspec_format = "3.0"
+      package = "meta"
+      version = "1.0.0"
+      source = { url = "https://example.com/meta.tar.gz" }
+      build = { type = "builtin" }
+      local labels = {}
+      for i = 1, 150 do labels[i] = "label" end
+      description = { labels = labels }
+      """
+
+      assert {:ok, metadata} =
+               Rockspec.verify_with_metadata(rockspec, %{
+                 expected_name: "meta",
+                 expected_version: "1.0.0"
+               })
+
+      assert length(metadata["labels"]) == 100
+    end
+
+    test "recursive metadata is ignored instead of crashing" do
+      rockspec = """
+      rockspec_format = "3.0"
+      package = "meta"
+      version = "1.0.0"
+      source = { url = "https://example.com/meta.tar.gz" }
+      build = { type = "builtin" }
+      description = {}
+      description.summary = description
+      """
+
+      assert {:ok, metadata} =
+               Rockspec.verify_with_metadata(rockspec, %{
+                 expected_name: "meta",
+                 expected_version: "1.0.0"
+               })
+
+      assert metadata == %{"build_type" => "builtin"}
+    end
+
+    test "parse ignores recursive metadata instead of crashing" do
+      rockspec = """
+      package = "meta"
+      version = "1.0.0"
+      description = {}
+      description.summary = description
+      """
+
+      assert {:ok, parsed} = Rockspec.parse(rockspec)
+      assert parsed.package == "meta"
+      assert parsed.version == "1.0.0"
+      assert parsed.description == nil
+      assert parsed.metadata == %{}
     end
 
     test "metadata ignores fields with unexpected shapes" do

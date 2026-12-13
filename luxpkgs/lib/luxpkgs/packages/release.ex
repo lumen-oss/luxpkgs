@@ -52,7 +52,7 @@ defmodule Luxpkgs.Packages.Release do
         |> put_change(:rockspec_path, "#{package}-#{version}.rockspec")
         |> put_change(:metadata, metadata_from(body))
 
-      {:ok, %Req.Response{status: 400, body: %{"error" => "Invalid parameters"}}} ->
+      {:ok, %Req.Response{status: 400}} ->
         Logger.error("Invalid parameters provided to rockspec verification endpoint",
           rockspec: rockspec
         )
@@ -61,6 +61,9 @@ defmodule Luxpkgs.Packages.Release do
 
       {:ok, %Req.Response{status: 422}} ->
         add_error(changeset, :rockspec, "Invalid rockspec")
+
+      _ ->
+        add_error(changeset, :rockspec, "Could not verify rockspec")
     end
   end
 

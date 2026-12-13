@@ -359,6 +359,40 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     refute has_element?(lv, "#package-dependencies")
   end
 
+  test "caps long metadata values and platform lists", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+    long_license = String.duplicate("L", 200)
+    long_lua = String.duplicate("l", 200)
+    long_build = String.duplicate("b", 200)
+    long_dependency = String.duplicate("d", 200)
+    long_system_dependency = String.duplicate("s", 200)
+    platforms = for i <- 1..20, do: "platform-#{i}"
+
+    release_fixture(scope, package,
+      metadata: %{
+        "license" => long_license,
+        "lua" => long_lua,
+        "build_type" => long_build,
+        "platforms" => platforms,
+        "dependencies" => [long_dependency],
+        "external_dependencies" => [%{"name" => long_system_dependency}]
+      }
+    )
+
+    {:ok, _lv, html} = live(conn, ~p"/package/#{package.name}")
+
+    assert html =~ String.slice(long_license, 0, 77) <> "..."
+    assert html =~ String.slice(long_lua, 0, 77) <> "..."
+    assert html =~ String.slice(long_build, 0, 77) <> "..."
+    assert html =~ String.slice(long_dependency, 0, 117) <> "..."
+    assert html =~ String.slice(long_system_dependency, 0, 77) <> "..."
+    refute html =~ long_license
+    refute html =~ long_dependency
+    assert html =~ "platform-8"
+    refute html =~ "platform-9"
+  end
+
   test "shows installation commands with copy buttons", %{conn: conn} do
     scope = user_scope_fixture()
     package = package_fixture(scope)
