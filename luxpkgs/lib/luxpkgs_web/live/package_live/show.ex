@@ -74,6 +74,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
          %Luxpkgs.Packages.Release{} = release <- Packages.get_release(id),
          true <- release.package_id == package.id,
          {:ok, _release} <- apply_release_action(action, socket, release) do
+      # The versions list renders the preloaded releases, so reload the package to show the new state.
       package = Packages.get_package_any(package.name) |> Luxpkgs.Repo.preload(:user)
 
       {:noreply,
