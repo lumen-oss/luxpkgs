@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.6.0](https://github.com/lumen-oss/luxpkgs/compare/v0.5.1...v0.6.0) (2026-12-13)
+
+
+### Features
+
+* **accounts:** add user suspension and enforcement ([5fb25df](https://github.com/lumen-oss/luxpkgs/commit/5fb25dfcef37a6512d61daa351a3bc54239207e2))
+* **admin:** add admin roles and audit storage ([3e5f531](https://github.com/lumen-oss/luxpkgs/commit/3e5f5310848bb5fdc42f80b8dc4bf2d1d93e4f08))
+* **admin:** add audit log view ([78e814b](https://github.com/lumen-oss/luxpkgs/commit/78e814bc71ffc68a84e06fe7d39e8331816c085b))
+* **admin:** add Mix tasks for admin grants ([4bcaa4b](https://github.com/lumen-oss/luxpkgs/commit/4bcaa4b61214e35824b2e6abcf13c79026c2dc96))
+* **admin:** add package moderation list ([269e4a7](https://github.com/lumen-oss/luxpkgs/commit/269e4a7498519367c33b190d6fa3b49d678d0aa7))
+* **admin:** add package moderation view ([4bea73a](https://github.com/lumen-oss/luxpkgs/commit/4bea73a2539caa924002e8ea1c9aca869bb9a618))
+* **admin:** add package removal and restore ([bf4d4ec](https://github.com/lumen-oss/luxpkgs/commit/bf4d4ec3a0ea3f0b1805bbb550efab35a810b9e8))
+* **admin:** add package reports ([d6f5845](https://github.com/lumen-oss/luxpkgs/commit/d6f5845715fbcc67a4c7e4550c4b45667a521dad))
+* **admin:** add read-only user management ([edd0e4c](https://github.com/lumen-oss/luxpkgs/commit/edd0e4cc8aa54179681297e693f7db68d13cc8bf))
+* **admin:** add responsive layout and dashboard stats ([75f0ba7](https://github.com/lumen-oss/luxpkgs/commit/75f0ba7ef26dfb22d3e1195c4f6b13bc253bc498))
+* **admin:** add suspend and unsuspend actions ([edd0e4c](https://github.com/lumen-oss/luxpkgs/commit/edd0e4cc8aa54179681297e693f7db68d13cc8bf))
+* **admin:** add theme toggle to admin layout ([5969ff3](https://github.com/lumen-oss/luxpkgs/commit/5969ff3ee56d147e14bd634cb0b74af724d732d3))
+* **admin:** add users.find and users.reset_totp Mix tasks ([1b2c004](https://github.com/lumen-oss/luxpkgs/commit/1b2c0047c108c975386464b25df3316e7b16e39e))
+* **admin:** require TOTP for the admin area ([89d7165](https://github.com/lumen-oss/luxpkgs/commit/89d7165f7ceae711a9a0a09c110627cc56775570))
+* **audit:** record package and release events ([10ca094](https://github.com/lumen-oss/luxpkgs/commit/10ca094e1f5ad0069a728b5a6dd53ac41aac3d26))
+* **packages:** add cargo-style release yanking ([35fad4c](https://github.com/lumen-oss/luxpkgs/commit/35fad4c37b7e8e2ed5f4ebaa1660978d0a0f4866))
+* **packages:** add curated featured packages ([8999b07](https://github.com/lumen-oss/luxpkgs/commit/8999b079e765662c8837a0877ed05abcfdba0939))
+* **packages:** add package moderation visibility ([9edfc4f](https://github.com/lumen-oss/luxpkgs/commit/9edfc4f0a693ff4a19da4963beed2bc610fbbd64))
+* **packages:** transfer packages from deleted accounts ([c9b5d30](https://github.com/lumen-oss/luxpkgs/commit/c9b5d3040ed6149132f81f65228d961621fb511c))
+* **web:** highlight admin source with lumis ([5737410](https://github.com/lumen-oss/luxpkgs/commit/573741072aecce7156dd5ae0c7c1c9bfaa0266d4))
+
+
+### Bug Fixes
+
+* **admin:** grant admin access inactive by default ([8b0d0a7](https://github.com/lumen-oss/luxpkgs/commit/8b0d0a7ece8a63bbc7d04f870d6ce593fdacb40e))
+* **admin:** keep source reads inside the storage root ([1782d02](https://github.com/lumen-oss/luxpkgs/commit/1782d02e6cbed2d138a23206dab4e10d7fe9d176))
+* **admin:** reject suspended users when granting admin access ([e5a1be6](https://github.com/lumen-oss/luxpkgs/commit/e5a1be62252b137113b6de0ea7c147a17d2d8fc1))
+* **moderation:** hide a package whose stored source is too large ([17e2f37](https://github.com/lumen-oss/luxpkgs/commit/17e2f375f79454c0c03dd565027074d0de4a0747))
+* **moderation:** treat an oversized stored source as a bug ([9cde4ee](https://github.com/lumen-oss/luxpkgs/commit/9cde4eed2164696ceb9381b3fbe98bf187471538))
+
 ## [0.5.1](https://github.com/lumen-oss/luxpkgs/compare/v0.5.0...v0.5.1) (2026-10-18)
 
 
