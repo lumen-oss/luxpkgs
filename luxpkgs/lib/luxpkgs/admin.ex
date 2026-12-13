@@ -14,8 +14,8 @@ defmodule Luxpkgs.Admin do
   def roles, do: @roles
 
   def grant_by_user_id(user_id, role) do
-    with {:ok, user_id} <- normalize_user_id(user_id),
-         {:ok, role} <- normalize_role(role),
+    with {:ok, user_id} <- ensure_user_id(user_id),
+         {:ok, role} <- ensure_role(role),
          %User{} = user <- Accounts.get_user(user_id),
          :ok <- ensure_not_deleted(user),
          :ok <- ensure_not_suspended(user) do
@@ -27,7 +27,7 @@ defmodule Luxpkgs.Admin do
   end
 
   def revoke_by_user_id(user_id) do
-    with {:ok, user_id} <- normalize_user_id(user_id),
+    with {:ok, user_id} <- ensure_user_id(user_id),
          %Admin{} = admin <- Repo.get_by(Admin, user_id: user_id) do
       admin = Repo.preload(admin, :user)
 
@@ -184,19 +184,19 @@ defmodule Luxpkgs.Admin do
     Phoenix.PubSub.broadcast(Luxpkgs.PubSub, @admins_topic, {:admin_changed, admin})
   end
 
-  defp normalize_user_id(user_id) when is_integer(user_id) and user_id > 0, do: {:ok, user_id}
-  defp normalize_user_id(_user_id), do: {:error, :invalid_user_id}
+  defp ensure_user_id(user_id) when is_integer(user_id) and user_id > 0, do: {:ok, user_id}
+  defp ensure_user_id(_user_id), do: {:error, :invalid_user_id}
 
-  defp normalize_role(role) when role in @roles, do: {:ok, role}
+  defp ensure_role(role) when role in @roles, do: {:ok, role}
 
-  defp normalize_role(role) when is_binary(role) do
+  defp ensure_role(role) when is_binary(role) do
     case Enum.find(@roles, &(Atom.to_string(&1) == role)) do
       nil -> {:error, :invalid_role}
       found_role -> {:ok, found_role}
     end
   end
 
-  defp normalize_role(_role), do: {:error, :invalid_role}
+  defp ensure_role(_role), do: {:error, :invalid_role}
 
   defp ensure_not_deleted(%User{provider: "deleted"}), do: {:error, :deleted_user}
   defp ensure_not_deleted(%User{}), do: :ok

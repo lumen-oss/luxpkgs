@@ -64,18 +64,15 @@ defmodule LuxpkgsWeb.AdminLive.Audit do
 
   defp filters(params) do
     %{
-      q: trim(params["q"]),
+      q: String.trim(params["q"] || ""),
       type: valid_type(params["type"]),
       action: valid_action(params["action"]),
-      actor: trim(params["actor"]),
+      actor: String.trim(params["actor"] || ""),
       target_type: valid_target_type(params["target_type"]),
       from: params["from"] || "",
       to: params["to"] || ""
     }
   end
-
-  defp trim(value) when is_binary(value), do: String.trim(value)
-  defp trim(_value), do: ""
 
   defp valid_type(nil), do: "all"
   defp valid_type("all"), do: "all"
