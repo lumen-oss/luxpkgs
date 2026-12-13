@@ -44,6 +44,30 @@ defmodule Luxpkgs.Admin.PackageSourceTest do
              PackageSource.read(%Release{rockspec_path: "../outside-source.rockspec"})
   end
 
+  test "rejects absolute paths and nested paths", %{root: root} do
+    File.write!(Path.join(root, "inside.rockspec"), "inside")
+    File.mkdir_p!(Path.join(root, "nested"))
+    File.write!(Path.join(root, "nested/inside.rockspec"), "nested")
+
+    assert {:error, :missing_file} = PackageSource.read(%Release{rockspec_path: "/etc/passwd"})
+
+    assert {:error, :missing_file} =
+             PackageSource.read(%Release{rockspec_path: "nested/inside.rockspec"})
+  end
+
+  test "rejects symlinks that escape the storage directory", %{root: root} do
+    outside =
+      Path.join(System.tmp_dir!(), "linked-source-#{System.unique_integer([:positive])}.rockspec")
+
+    File.write!(outside, "secret")
+    on_exit(fn -> File.rm(outside) end)
+
+    File.ln_s!(outside, Path.join(root, "link-1.0.0.rockspec"))
+
+    assert {:error, :missing_file} =
+             PackageSource.read(%Release{rockspec_path: "link-1.0.0.rockspec"})
+  end
+
   test "rejects files larger than 2 MB", %{root: root} do
     File.write!(Path.join(root, "large-1.0.0.rockspec"), String.duplicate("a", 2_097_153))
 
