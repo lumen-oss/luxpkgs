@@ -7,6 +7,9 @@ defmodule Luxpkgs.Application do
 
   @impl true
   def start(_type, _args) do
+    # Compile the parsers in the background so the first source view is not slow.
+    Lumis.Languages.async_load(["lua", "toml"])
+
     children = [
       LuxpkgsWeb.Telemetry,
       Luxpkgs.Vault,

@@ -5,13 +5,15 @@ defmodule Luxpkgs.Admin.PackageSourceTest do
   alias Luxpkgs.Packages.Release
 
   setup do
-    root = Application.get_env(:luxpkgs, :rockspec_storage)
+    previous = Application.get_env(:luxpkgs, :rockspec_storage)
+    root = Path.join(System.tmp_dir!(), "luxpkgs_package_source_test")
+    Application.put_env(:luxpkgs, :rockspec_storage, root)
     File.rm_rf!(root)
     File.mkdir_p!(root)
 
     on_exit(fn ->
       File.rm_rf!(root)
-      File.mkdir_p!(root)
+      Application.put_env(:luxpkgs, :rockspec_storage, previous)
     end)
 
     %{root: root}

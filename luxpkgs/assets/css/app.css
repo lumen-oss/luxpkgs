@@ -427,18 +427,51 @@
   }
 }
 
-/* Admin source viewer */
-.source-code {
-  min-width: max-content;
+/* Lumis wraps each line in .l-line with a data-line number and a class per
+   token type, so the gutter and the colours stay in CSS. */
+.source-pane .lumis {
+  margin: 0;
+  font: inherit;
 }
 
-.source-line {
-  display: block;
-  min-height: 1lh;
+.source-pane .lumis code {
+  font: inherit;
 }
 
-.source-line::before {
-  content: attr(data-ln);
+.source-pane .lumis .l-comment {
+  color: color-mix(in oklab, currentColor 70%, transparent);
+  font-style: italic;
+}
+
+.source-pane .lumis .l-string {
+  color: var(--color-success);
+}
+
+.source-pane .lumis :is(.l-number, .l-float) {
+  color: var(--color-warning);
+}
+
+.source-pane .lumis :is(.l-keyword, .l-keyword-function, .l-module-builtin) {
+  color: var(--color-primary);
+}
+
+.source-pane .lumis .l-operator {
+  color: var(--color-accent);
+}
+
+.source-pane .lumis :is([class*="punctuation"], [class*="constructor"]) {
+  color: var(--color-info);
+}
+
+html[data-theme="dark"] .source-pane .lumis .l-property {
+  color: oklch(0.733 0.1552 317.44);
+}
+html[data-theme="light"] .source-pane .lumis .l-property {
+  color: oklch(0.4766 0.1979 343.02);
+}
+
+.lumis .l-line::before {
+  content: attr(data-line);
   display: inline-block;
   width: 5ch;
   margin-right: 1rem;
@@ -447,5 +480,5 @@
   color: color-mix(in oklab, currentColor 45%, transparent);
   text-align: right;
   user-select: none;
-  font-variant-numeric: tabular-nums;
 }
+

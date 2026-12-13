@@ -24,8 +24,14 @@ config :ueberauth, Ueberauth.Strategy.Github.OAuth,
   client_id: System.get_env("GITHUB_CLIENT_ID"),
   client_secret: System.get_env("GITHUB_CLIENT_SECRET")
 
-config :luxpkgs,
-  rockspec_storage: Application.app_dir(:luxpkgs, "priv/static/releases") |> Path.expand()
+# config/test.exs points the storage at a temp directory, so tests never touch these files.
+if config_env() != :test do
+  config :luxpkgs,
+    rockspec_storage: Application.app_dir(:luxpkgs, "priv/static/releases") |> Path.expand()
+end
+
+config :lumis,
+  data_dir: System.get_env("LUMIS_DATA_DIR") || Path.join(System.tmp_dir!(), "luxpkgs_lumis")
 
 if config_env() == :prod do
   database_url =

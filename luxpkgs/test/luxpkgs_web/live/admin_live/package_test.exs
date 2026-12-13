@@ -43,7 +43,7 @@ defmodule LuxpkgsWeb.AdminLive.PackageTest do
     assert html =~ "source_demo_content"
     assert html =~ "source_demo-1.0.0.rockspec"
     assert html =~ "Source"
-    assert html =~ ~s(data-ln="1")
+    assert html =~ ~s(data-line="1")
   end
 
   test "navigates between releases and stops at boundaries", %{conn: conn} do
@@ -89,7 +89,7 @@ defmodule LuxpkgsWeb.AdminLive.PackageTest do
     {:ok, _lv, html} = live(admin_conn(conn, :moderator), ~p"/admin/packages/#{package.id}")
 
     assert html =~ "&lt;script&gt;alert(1)&lt;/script&gt;"
-    assert html =~ ~s(class="text-primary">local</span>)
+    assert html =~ ~s(class="language-lua")
     refute html =~ "<script>alert(1)</script>"
   end
 
