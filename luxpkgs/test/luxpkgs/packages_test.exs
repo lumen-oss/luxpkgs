@@ -477,6 +477,16 @@ defmodule Luxpkgs.PackagesTest do
 
       assert Packages.list_packages_admin(search: "admin_active").total_count == 1
     end
+
+    test "list_packages_admin/1 rejects unknown filter values" do
+      assert_raise FunctionClauseError, fn ->
+        Packages.list_packages_admin(status: "bogus")
+      end
+
+      assert_raise FunctionClauseError, fn ->
+        Packages.list_packages_admin(featured: "bogus")
+      end
+    end
   end
 
   describe "transfer_package/3" do
@@ -520,7 +530,7 @@ defmodule Luxpkgs.PackagesTest do
       admin = admin_fixture(%{role: :admin})
       new_owner = user_fixture()
 
-      assert {:error, :invalid_owner} = Packages.transfer_package(admin, package, new_owner)
+      assert {:error, :owner_active} = Packages.transfer_package(admin, package, new_owner)
     end
 
     test "the deleted sentinel cannot be the new owner" do

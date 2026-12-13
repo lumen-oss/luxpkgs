@@ -300,7 +300,7 @@ defmodule LuxpkgsWeb.AdminLive.Reports do
               class="mt-3 rounded-box border border-warning/40 bg-warning/10 p-3 text-sm"
             >
               <span class="font-medium">Package moderation note:</span>
-              <br/>
+              <br />
               {report.package.moderation_note}
             </p>
 

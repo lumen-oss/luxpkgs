@@ -147,7 +147,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
           {:error, :insufficient_permissions} ->
             {:noreply, put_flash(socket, :error, "You do not have permission to do that.")}
 
-          {:error, :invalid_owner} ->
+          {:error, :owner_active} ->
             {:noreply,
              put_flash(
                socket,
