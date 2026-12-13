@@ -1,8 +1,13 @@
 defmodule LuxpkgsWeb.AdminLive.Package do
   use LuxpkgsWeb, :live_view
 
+  import Ecto.Query, only: [from: 2]
+
+  require Logger
+
   alias Luxpkgs.Accounts
   alias Luxpkgs.Admin.PackageSource
+  alias Luxpkgs.Audit
   alias Luxpkgs.Admin.Permissions
   alias Luxpkgs.Packages
   alias LuxpkgsWeb.Admin.SourceHighlighter
@@ -204,11 +209,44 @@ defmodule LuxpkgsWeb.AdminLive.Package do
 
     source_lines =
       case source do
-        {:ok, %{content: content, kind: kind}} -> SourceHighlighter.lines(content, kind)
-        _ -> []
+        {:ok, %{content: content, kind: kind}} ->
+          SourceHighlighter.lines(content, kind)
+
+        {:error, :too_large} ->
+          flag_oversized_source(socket.assigns.package, release)
+          []
+
+        _ ->
+          []
       end
 
     assign(socket, source: source, source_lines: source_lines)
+  end
+
+  # The verifier rejects anything this big, so a stored file over the lCatch it into the audit log.
+  defp flag_oversized_source(%PackageSchema{} = package, %{rockspec_path: path}) do
+    Logger.error(
+      "Stored source #{path} for package #{package.id} exceeds the #{PackageSource.max_size()} byte limit"
+    )
+
+    unless flagged?(package) do
+      Audit.record(%{
+        type: :system,
+        action: "package.source_oversized",
+        actor_label: "system",
+        target_type: "package",
+        target_id: package.id,
+        target_label: package.name,
+        metadata: %{"path" => path}
+      })
+    end
+  end
+
+  defp flagged?(package) do
+    Repo.exists?(
+      from event in Luxpkgs.Audit.Event,
+        where: event.action == "package.source_oversized" and event.target_id == ^package.id
+    )
   end
 
   defp kind_label(:rockspec), do: "rockspec"
