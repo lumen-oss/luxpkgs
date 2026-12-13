@@ -110,6 +110,31 @@ defmodule LuxpkgsWeb.AdminLive.PackageTest do
     assert html =~ "Package"
   end
 
+  test "flags an oversized stored source and audits it", %{conn: conn} do
+    owner = user_fixture()
+    scope = user_scope_fixture(owner)
+    package = package_fixture(scope, %{name: "oversized_source"})
+    release = release_fixture(scope, package, %{version: "1.0.0", rockspec: "small"})
+
+    path = Path.join(Application.get_env(:luxpkgs, :rockspec_storage), release.rockspec_path)
+    File.write!(path, String.duplicate("a", 2_097_153))
+    on_exit(fn -> File.rm(path) end)
+
+    {:ok, _lv, html} = live(admin_conn(conn, :moderator), ~p"/admin/packages/#{package.id}")
+
+    assert html =~ "The source file is larger than 2 MB."
+
+    assert [event] =
+             Luxpkgs.Audit.Event
+             |> Repo.all()
+             |> Enum.filter(
+               &(&1.action == "package.source_oversized" and &1.target_id == package.id)
+             )
+
+    assert event.target_label == "oversized_source"
+    assert event.metadata["path"] == release.rockspec_path
+  end
+
   test "shows a message for packages without releases", %{conn: conn} do
     owner = user_fixture()
     package = package_fixture(user_scope_fixture(owner), %{name: "no_releases"})

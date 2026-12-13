@@ -5,6 +5,11 @@ defmodule Luxpkgs.Admin.PackageSource do
   alias Luxpkgs.Packages.Release
 
   @doc """
+  Largest source file that may be read, in bytes.
+  """
+  def max_size, do: @max_size
+
+  @doc """
   Reads a release source file from the rockspec storage directory.
 
   Only files directly inside the configured storage directory are read.
