@@ -360,6 +360,33 @@ defmodule Luxpkgs.PackagesTest do
       assert Packages.list_packages(:exact, package.name, []).packages == []
     end
 
+    test "flag_oversized_source/2 hides the package once" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      assert {:ok, hidden} = Packages.flag_oversized_source(package, "pkg-1.0.0.rockspec")
+      assert hidden.status == :hidden
+
+      assert [event] = Luxpkgs.Audit.list_events()
+      assert event.action == "package.source_oversized"
+      assert event.actor_label == "system"
+      assert event.target_id == package.id
+
+      assert event.metadata == %{
+               "path" => "pkg-1.0.0.rockspec",
+               "from" => "active",
+               "to" => "hidden"
+             }
+
+      assert {:ok, _hidden} =
+               Packages.flag_oversized_source(
+                 Repo.get!(Package, package.id),
+                 "pkg-1.0.0.rockspec"
+               )
+
+      assert [_event] = Luxpkgs.Audit.list_events()
+    end
+
     test "unhide_package/2 makes a hidden package visible again" do
       scope = user_scope_fixture()
       package = package_fixture(scope) |> set_status!(:hidden)

@@ -1,13 +1,10 @@
 defmodule LuxpkgsWeb.AdminLive.Package do
   use LuxpkgsWeb, :live_view
 
-  import Ecto.Query, only: [from: 2]
-
   require Logger
 
   alias Luxpkgs.Accounts
   alias Luxpkgs.Admin.PackageSource
-  alias Luxpkgs.Audit
   alias Luxpkgs.Admin.Permissions
   alias Luxpkgs.Packages
   alias LuxpkgsWeb.Admin.SourceHighlighter
@@ -207,46 +204,32 @@ defmodule LuxpkgsWeb.AdminLive.Package do
   defp assign_source(socket, release) do
     source = read_source(release)
 
-    source_html =
-      case source do
-        {:ok, %{content: content, kind: kind}} ->
-          SourceHighlighter.highlight(content, kind)
+    case source do
+      {:ok, %{content: content, kind: kind}} ->
+        assign(socket, source: source, source_html: SourceHighlighter.highlight(content, kind))
 
-        {:error, :too_large} ->
-          flag_oversized_source(socket.assigns.package, release)
-          nil
+      {:error, :too_large} ->
+        socket
+        |> flag_oversized_source(release)
+        |> assign(source: source, source_html: nil)
 
-        _ ->
-          nil
-      end
-
-    assign(socket, source: source, source_html: source_html)
+      _ ->
+        assign(socket, source: source, source_html: nil)
+    end
   end
 
   # The verifier rejects anything this big, so a stored file over the limit means something wrote around it.
-  defp flag_oversized_source(%PackageSchema{} = package, %{rockspec_path: path}) do
+  defp flag_oversized_source(socket, %{rockspec_path: path}) do
+    package = socket.assigns.package
+
     Logger.error(
       "Stored source #{path} for package #{package.id} exceeds the #{PackageSource.max_size()} byte limit"
     )
 
-    unless flagged?(package) do
-      Audit.record(%{
-        type: :system,
-        action: "package.source_oversized",
-        actor_label: "system",
-        target_type: "package",
-        target_id: package.id,
-        target_label: package.name,
-        metadata: %{"path" => path}
-      })
+    case Packages.flag_oversized_source(package, path) do
+      {:ok, %PackageSchema{} = updated} -> assign(socket, :package, updated)
+      {:error, _reason} -> socket
     end
-  end
-
-  defp flagged?(package) do
-    Repo.exists?(
-      from event in Luxpkgs.Audit.Event,
-        where: event.action == "package.source_oversized" and event.target_id == ^package.id
-    )
   end
 
   defp kind_label(:rockspec), do: "rockspec"

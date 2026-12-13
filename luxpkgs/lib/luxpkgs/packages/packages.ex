@@ -485,6 +485,41 @@ defmodule Luxpkgs.Packages do
   def restore_package(_admin, %Package{}), do: {:error, :invalid_transition}
 
   @doc """
+  Hides a package whose stored source exceeds the size limit.
+
+  Such a file should never have reached storage, so the package leaves
+  public listings until an admin reviews it. Calling this again for an
+  already hidden package does nothing.
+  """
+  def flag_oversized_source(%Package{status: :hidden} = package, _path), do: {:ok, package}
+
+  def flag_oversized_source(%Package{} = package, path) do
+    attrs = %{
+      type: :system,
+      action: "package.source_oversized",
+      actor_label: "system",
+      target_type: "package",
+      target_id: package.id,
+      target_label: package.name,
+      metadata: %{"path" => path, "from" => to_string(package.status), "to" => "hidden"}
+    }
+
+    Multi.new()
+    |> Multi.update(:package, Ecto.Changeset.change(package, status: :hidden))
+    |> Multi.insert(:audit, Audit.changeset(attrs))
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{package: package, audit: event}} ->
+        Audit.broadcast(event)
+        Cachex.clear(:search_cache)
+        {:ok, package}
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
   Marks a package as featured.
   """
   def feature_package(%Admin{} = admin, %Package{} = package) do

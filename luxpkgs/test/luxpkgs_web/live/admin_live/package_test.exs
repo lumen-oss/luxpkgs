@@ -133,6 +133,9 @@ defmodule LuxpkgsWeb.AdminLive.PackageTest do
 
     assert event.target_label == "oversized_source"
     assert event.metadata["path"] == release.rockspec_path
+    assert event.metadata["to"] == "hidden"
+    assert Repo.get!(Package, package.id).status == :hidden
+    assert html =~ "hidden"
   end
 
   test "shows a message for packages without releases", %{conn: conn} do
