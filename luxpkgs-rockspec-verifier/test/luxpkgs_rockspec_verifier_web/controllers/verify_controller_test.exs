@@ -1,5 +1,4 @@
 defmodule LuxpkgsRockspecVerifierWeb.VerifyControllerTest do
-  # The large-rockspec cases are CPU heavy; keep them out of the async pool.
   use LuxpkgsRockspecVerifierWeb.ConnCase, async: false
 
   @max_rockspec_bytes 48 * 1024
@@ -43,6 +42,67 @@ defmodule LuxpkgsRockspecVerifierWeb.VerifyControllerTest do
              json_response(conn, 200)
 
     assert metadata["license"] == "Apache 2.0"
+  end
+
+  test "ignores recursive metadata without crashing", %{conn: conn} do
+    rockspec = """
+    rockspec_format = "3.0"
+    package = "p"
+    version = "1.0.0"
+    source = { url = "https://example.com/x.tar.gz" }
+    build = { type = "builtin" }
+    description = {}
+    description.summary = description
+    """
+
+    conn =
+      json_post(conn, ~p"/verify", %{
+        rockspec: rockspec,
+        package: "p",
+        version: "1.0.0"
+      })
+
+    assert %{"message" => "Rockspec is valid", "metadata" => %{"build_type" => "builtin"}} =
+             json_response(conn, 200)
+  end
+
+  test "rejects memory-exhausting Lua without crashing the verifier" do
+    bomb = """
+    rockspec_format = "3.0"
+    package = "p"
+    version = "1.0.0"
+    source = { url = "https://example.com/x.tar.gz" }
+    build = { type = "builtin" }
+    local s = "a"
+    for i = 1, 24 do s = s .. s end
+    description = { summary = s }
+    """
+
+    conn =
+      json_post(build_conn(), ~p"/verify", %{rockspec: bomb, package: "p", version: "1.0.0"})
+
+    assert json_response(conn, 422) == %{"error" => "Rockspec is invalid"}
+
+    conn = json_post(build_conn(), ~p"/parse", %{rockspec: bomb})
+    assert json_response(conn, 422) == %{"error" => "invalid rockspec"}
+
+    valid = """
+    rockspec_format = "3.0"
+    package = "p"
+    version = "1.0.0"
+    source = { url = "https://example.com/x.tar.gz" }
+    build = { type = "builtin" }
+    """
+
+    conn =
+      json_post(build_conn(), ~p"/verify", %{
+        rockspec: valid,
+        package: "p",
+        version: "1.0.0"
+      })
+
+    assert %{"message" => "Rockspec is valid", "metadata" => %{"build_type" => "builtin"}} =
+             json_response(conn, 200)
   end
 
   test "rejects a rockspec larger than 48 KB", %{conn: conn} do

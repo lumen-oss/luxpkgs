@@ -3,7 +3,6 @@ defmodule LuxpkgsRockspecVerifierWeb.VerifyController do
 
   alias LuxpkgsRockspecVerifier.Rockspec
 
-  # Real rockspecs can reach ~40 KB (Kong); 48 KB leaves headroom.
   @max_rockspec_bytes 48 * 1024
 
   def verify(conn, %{

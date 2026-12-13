@@ -188,17 +188,20 @@ defmodule LuxpkgsWeb.PackageLive.Show do
     end
   end
 
-  defp lua_requirement(metadata) do
-    case metadata["lua"] do
-      lua when is_binary(lua) ->
-        lua
+  @max_fact_length 80
+  @max_dependency_length 120
+  @max_platforms 8
 
-      _ ->
-        metadata
-        |> Map.get("dependencies", [])
-        |> List.wrap()
-        |> Enum.find(&(is_binary(&1) and String.starts_with?(&1, "lua ")))
-    end
+  defp lua_requirement(metadata) do
+    bounded_string(metadata["lua"], @max_fact_length) ||
+      metadata
+      |> Map.get("dependencies", [])
+      |> List.wrap()
+      |> Enum.find_value(fn dependency ->
+        if is_binary(dependency) and String.starts_with?(dependency, "lua ") do
+          bounded_string(dependency, @max_dependency_length)
+        end
+      end)
   end
 
   @platform_labels %{
@@ -208,11 +211,19 @@ defmodule LuxpkgsWeb.PackageLive.Show do
     "unix" => "Unix"
   }
 
-  defp platform_label(platform), do: Map.get(@platform_labels, platform, platform)
+  defp platforms(metadata) do
+    metadata
+    |> Map.get("platforms", [])
+    |> List.wrap()
+    |> Enum.reject(&(is_binary(&1) and String.starts_with?(&1, "!")))
+    |> Enum.map(&bounded_string(Map.get(@platform_labels, &1, &1), @max_fact_length))
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
+    |> Enum.take(@max_platforms)
+  end
 
   defp build_label("builtin"), do: nil
-  defp build_label(build) when is_binary(build), do: build
-  defp build_label(_build), do: nil
+  defp build_label(build), do: bounded_string(build, @max_fact_length)
 
   defp safe_url(url) when is_binary(url) do
     if String.valid?(url) do
@@ -236,20 +247,10 @@ defmodule LuxpkgsWeb.PackageLive.Show do
     metadata
     |> Map.get("labels", [])
     |> List.wrap()
-    |> Enum.filter(&(is_binary(&1) and String.valid?(&1)))
-    |> Enum.map(&String.trim/1)
-    |> Enum.reject(&(&1 == ""))
+    |> Enum.map(&bounded_string(&1, @max_label_length))
+    |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
     |> Enum.take(@max_labels)
-    |> Enum.map(&truncate_label/1)
-  end
-
-  defp truncate_label(label) do
-    if String.length(label) > @max_label_length do
-      String.slice(label, 0, @max_label_length - 3) <> "..."
-    else
-      label
-    end
   end
 
   @max_dependencies 20
@@ -260,9 +261,8 @@ defmodule LuxpkgsWeb.PackageLive.Show do
       metadata
       |> Map.get("dependencies", [])
       |> List.wrap()
-      |> Enum.filter(&(is_binary(&1) and String.valid?(&1)))
-      |> Enum.map(&String.trim/1)
-      |> Enum.reject(&(&1 == ""))
+      |> Enum.map(&bounded_string(&1, @max_dependency_length))
+      |> Enum.reject(&is_nil/1)
       |> Enum.reject(&String.starts_with?(&1, "lua "))
       |> Enum.uniq()
 
@@ -281,19 +281,37 @@ defmodule LuxpkgsWeb.PackageLive.Show do
   end
 
   defp external_dependency(dependency) do
-    case Map.get(dependency, "name") do
-      name when is_binary(name) and name != "" ->
-        if String.valid?(name) do
-          detail =
-            [dependency["header"], dependency["library"]]
-            |> Enum.filter(&(is_binary(&1) and String.valid?(&1) and &1 != ""))
-            |> Enum.join(", ")
-
-          %{name: name, detail: detail}
-        end
-
-      _ ->
+    case bounded_string(Map.get(dependency, "name"), @max_fact_length) do
+      nil ->
         nil
+
+      name ->
+        detail =
+          [dependency["header"], dependency["library"]]
+          |> Enum.map(&bounded_string(&1, @max_dependency_length))
+          |> Enum.reject(&is_nil/1)
+          |> Enum.join(", ")
+
+        %{name: name, detail: detail}
+    end
+  end
+
+  defp bounded_string(value, max_length) when is_binary(value) do
+    if String.valid?(value) do
+      case String.trim(value) do
+        "" -> nil
+        value -> truncate_text(value, max_length)
+      end
+    end
+  end
+
+  defp bounded_string(_value, _max_length), do: nil
+
+  defp truncate_text(value, max_length) do
+    if String.length(value) > max_length do
+      String.slice(value, 0, max_length - 3) <> "..."
+    else
+      value
     end
   end
 end

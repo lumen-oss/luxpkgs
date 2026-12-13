@@ -1,5 +1,13 @@
 defmodule LuxpkgsRockspecVerifier.Rockspec do
-  @execution_limits %{max_reductions: 750_000, max_time: 1_000}
+  alias LuxpkgsRockspecVerifier.LuerlSandbox
+
+  @execution_limits %{max_reductions: 750_000, max_time: 1_000, spawn_opts: [:link]}
+  @max_string_bytes 8_192
+  @max_list_items 100
+  @max_name_bytes 128
+  @max_version_bytes 64
+  @max_memory_bytes 4 * 1024 * 1024
+  @check_interval 10
 
   def verify(rockspec, attrs) do
     match?({:ok, _}, verify_with_metadata(rockspec, attrs))
@@ -8,51 +16,128 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
   def verify_with_metadata(rockspec, %{
         expected_name: expected_name,
         expected_version: expected_version
-      }) do
-    if Regex.match?(~r/^[a-zA-Z0-9_\.\-]+$/, expected_name) do
-      with {:ok, state} <- run(rockspec),
-           :ok <- validate_format(state),
-           :ok <- validate_identity(state, expected_name, expected_version),
-           source when is_list(source) <- get_list(state, "source"),
-           build when is_list(build) <- get_list(state, "build"),
-           true <- valid_source?(source),
-           true <- valid_build?(build) do
-        {:ok, extract_metadata(state, build)}
-      else
-        _ -> :error
-      end
+      })
+      when is_binary(expected_name) and is_binary(expected_version) do
+    if byte_size(expected_name) <= @max_name_bytes and
+         byte_size(expected_version) <= @max_version_bytes and
+         String.valid?(expected_name) and
+         Regex.match?(~r/^[a-zA-Z0-9_\.\-]+$/, expected_name) do
+      run(rockspec, fn state ->
+        with :ok <- validate_format(state),
+             :ok <- validate_identity(state, expected_name, expected_version),
+             source when is_list(source) <- get_list(state, "source"),
+             build when is_list(build) <- get_list(state, "build"),
+             true <- valid_source?(source),
+             true <- valid_build?(build) do
+          {:ok, extract_metadata(state, build)}
+        else
+          _ -> :error
+        end
+      end)
     else
       :error
     end
   end
 
+  def verify_with_metadata(_rockspec, _attrs), do: :error
+
   @doc """
   Less secure endpoint for extracting data out of a package (luarocks legacy support).
   """
   def parse(rockspec_text) do
-    with {:ok, state} <- run(rockspec_text),
-         package when is_binary(package) <- get_string(state, "package"),
-         version when is_binary(version) <- get_string(state, "version") do
-      metadata = extract_metadata(state, get_list(state, "build") || [])
+    case run(rockspec_text, fn state ->
+           with package when is_binary(package) <- get_string(state, "package"),
+                version when is_binary(version) <- get_string(state, "version") do
+             metadata = extract_metadata(state, get_list(state, "build") || [])
 
-      {:ok,
-       %{
-         package: package,
-         version: version,
-         summary: metadata["summary"],
-         description: metadata["detailed"],
-         metadata: metadata
-       }}
-    else
+             {:ok,
+              %{
+                package: package,
+                version: version,
+                summary: metadata["summary"],
+                description: metadata["detailed"],
+                metadata: metadata
+              }}
+           else
+             _ -> {:error}
+           end
+         end) do
+      {:ok, _} = ok -> ok
       _ -> {:error}
     end
   end
 
-  defp run(rockspec) do
-    case :luerl_sandbox.run(rockspec, @execution_limits, :luerl_sandbox.init()) do
-      {:ok, _, state} -> {:ok, state}
-      _ -> :error
+  defp run(rockspec, after_run) do
+    parent = self()
+
+    {caller, ref} =
+      spawn_monitor(fn ->
+        reply =
+          case :luerl_sandbox.run(rockspec, @execution_limits, LuerlSandbox.empty_state()) do
+            {:ok, _, state} -> after_run.(state)
+            _ -> :error
+          end
+
+        send(parent, {self(), reply})
+      end)
+
+    watcher = spawn(fn -> watch_memory(caller) end)
+
+    try do
+      receive do
+        {^caller, reply} -> reply
+        {:DOWN, ^ref, :process, ^caller, _reason} -> :error
+      end
+    after
+      Process.exit(watcher, :kill)
+      Process.exit(caller, :kill)
     end
+  end
+
+  defp watch_memory(caller) do
+    Stream.interval(@check_interval)
+    |> Enum.reduce_while(:ok, fn _tick, _acc ->
+      case Process.info(caller, [:memory, :binary, :links]) do
+        nil ->
+          {:halt, :ok}
+
+        info ->
+          if over_memory_limit?(info) do
+            kill_sandbox(caller, info)
+            {:halt, :ok}
+          else
+            {:cont, :ok}
+          end
+      end
+    end)
+  end
+
+  defp over_memory_limit?(info) do
+    runner = linked_runner(info)
+
+    memory_over_limit?(info) or
+      (is_pid(runner) and
+         memory_over_limit?(Process.info(runner, [:memory, :binary])))
+  end
+
+  defp kill_sandbox(caller, info) do
+    if runner = linked_runner(info), do: Process.exit(runner, :kill)
+    Process.exit(caller, :kill)
+  end
+
+  defp linked_runner(info) do
+    case Keyword.get(info, :links, []) do
+      [runner | _] when is_pid(runner) -> runner
+      _ -> nil
+    end
+  end
+
+  defp memory_over_limit?(nil), do: false
+
+  defp memory_over_limit?(info) do
+    heap = Keyword.fetch!(info, :memory)
+    binaries = Enum.sum(for {_ref, size, _} <- Keyword.fetch!(info, :binary), do: size)
+    heap + binaries >= @max_memory_bytes
   end
 
   defp validate_format(state) do
@@ -63,7 +148,8 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
   end
 
   defp validate_identity(state, expected_name, expected_version) do
-    with {:ok, %Version{}} <- Version.parse(expected_version),
+    with true <- String.valid?(expected_version),
+         {:ok, %Version{}} <- Version.parse(expected_version),
          ^expected_name <- get_value(state, "package"),
          ^expected_version <- get_value(state, "version") do
       :ok
@@ -149,6 +235,8 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
       {:ok, value, _} -> value
       _ -> nil
     end
+  rescue
+    _ -> nil
   end
 
   defp get_string(table, field) when is_list(table) do
@@ -190,6 +278,7 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
 
   defp string_list(value) when is_list(value) do
     value
+    |> Enum.take(@max_list_items)
     |> table_values()
     |> Enum.flat_map(fn
       value when is_binary(value) -> [string_or_nil(value)]
@@ -201,7 +290,9 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
   defp string_list(_value), do: []
 
   defp external_dependencies(value) when is_list(value) do
-    Enum.flat_map(value, fn
+    value
+    |> Enum.take(@max_list_items)
+    |> Enum.flat_map(fn
       {name, props} when is_binary(name) ->
         case string_or_nil(name) do
           nil -> []
@@ -234,7 +325,7 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
 
   defp string_or_nil(value) when is_binary(value) do
     if String.valid?(value) do
-      case String.trim(value) do
+      case value |> String.trim() |> truncate() do
         "" -> nil
         value -> value
       end
@@ -242,6 +333,23 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
   end
 
   defp string_or_nil(_value), do: nil
+
+  defp truncate(value) when byte_size(value) <= @max_string_bytes, do: value
+
+  defp truncate(value) do
+    value
+    |> binary_part(0, @max_string_bytes)
+    |> trim_incomplete_utf8()
+    |> :binary.copy()
+  end
+
+  defp trim_incomplete_utf8(value) do
+    if String.valid?(value) do
+      value
+    else
+      trim_incomplete_utf8(binary_part(value, 0, byte_size(value) - 1))
+    end
+  end
 
   defp put_if(map, _key, nil), do: map
   defp put_if(map, _key, []), do: map
