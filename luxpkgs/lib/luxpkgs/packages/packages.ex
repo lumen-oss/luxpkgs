@@ -729,10 +729,6 @@ defmodule Luxpkgs.Packages do
     |> Repo.one()
   end
 
-  @doc """
-  Marks a release as yanked. Owners can yank their own releases; yanked releases
-  stay downloadable by exact version but are skipped when resolving the latest version.
-  """
   def yank_release(%Scope{} = scope, %Release{} = release),
     do: set_release_yanked(scope, release, true)
 
