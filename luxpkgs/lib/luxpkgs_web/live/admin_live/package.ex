@@ -207,23 +207,23 @@ defmodule LuxpkgsWeb.AdminLive.Package do
   defp assign_source(socket, release) do
     source = read_source(release)
 
-    source_lines =
+    source_html =
       case source do
         {:ok, %{content: content, kind: kind}} ->
-          SourceHighlighter.lines(content, kind)
+          SourceHighlighter.highlight(content, kind)
 
         {:error, :too_large} ->
           flag_oversized_source(socket.assigns.package, release)
-          []
+          nil
 
         _ ->
-          []
+          nil
       end
 
-    assign(socket, source: source, source_lines: source_lines)
+    assign(socket, source: source, source_html: source_html)
   end
 
-  # The verifier rejects anything this big, so a stored file over the lCatch it into the audit log.
+  # The verifier rejects anything this big, so a stored file over the limit means something wrote around it.
   defp flag_oversized_source(%PackageSchema{} = package, %{rockspec_path: path}) do
     Logger.error(
       "Stored source #{path} for package #{package.id} exceeds the #{PackageSource.max_size()} byte limit"
@@ -257,33 +257,6 @@ defmodule LuxpkgsWeb.AdminLive.Package do
   defp error_label(:too_large), do: "The source file is larger than 2 MB."
   defp error_label(:unreadable), do: "The source file could not be read."
   defp error_label(_reason), do: "The source file is missing."
-
-  defp render_source_lines(lines) do
-    lines
-    |> Enum.with_index(1)
-    |> Enum.map_join(fn {tokens, index} ->
-      ~s(<span data-ln="#{index}" class="source-line">#{render_tokens(tokens)}</span>)
-    end)
-    |> Phoenix.HTML.raw()
-  end
-
-  defp render_tokens(tokens) do
-    Enum.map_join(tokens, fn {type, text} ->
-      escaped = text |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
-
-      case token_class(type) do
-        nil -> escaped
-        class -> ~s(<span class="#{class}">#{escaped}</span>)
-      end
-    end)
-  end
-
-  defp token_class(:comment), do: "text-base-content/70 italic"
-  defp token_class(:string), do: "text-success"
-  defp token_class(:number), do: "text-warning"
-  defp token_class(:keyword), do: "text-primary"
-  defp token_class(:operator), do: "text-accent"
-  defp token_class(_type), do: nil
 
   defp status_badge(:active), do: "badge badge-success badge-sm md:badge-md"
   defp status_badge(:hidden), do: "badge badge-warning badge-sm md:badge-md"
@@ -531,8 +504,8 @@ defmodule LuxpkgsWeb.AdminLive.Package do
                   <div class="border-b border-base-300 px-4 py-2 text-xs text-base-content/70">
                     {source.filename}
                   </div>
-                  <div class="max-h-[50vh] overflow-auto bg-base-200/40 p-4 font-mono text-xs leading-5 lg:max-h-[70vh]">
-                    <code class="source-code block whitespace-pre" phx-no-format>{render_source_lines(@source_lines)}</code>
+                  <div class="source-pane max-h-[50vh] overflow-auto bg-base-200/40 p-4 font-mono text-xs leading-5 lg:max-h-[70vh]">
+                    {@source_html}
                   </div>
                 <% {:error, reason} -> %>
                   <div class="p-6 text-sm text-base-content/70">{error_label(reason)}</div>

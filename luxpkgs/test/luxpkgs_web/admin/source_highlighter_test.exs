@@ -3,33 +3,27 @@ defmodule LuxpkgsWeb.Admin.SourceHighlighterTest do
 
   alias LuxpkgsWeb.Admin.SourceHighlighter
 
-  test "splits lines and marks Lua tokens" do
-    lines = SourceHighlighter.lines(~s(local x = "hi" -- note\nreturn x))
+  test "highlights a rockspec as lua" do
+    html = SourceHighlighter.highlight("local x = 1\nprint(x)\n") |> Phoenix.HTML.safe_to_string()
 
-    assert length(lines) == 2
-    assert Enum.any?(hd(lines), &match?({:keyword, "local"}, &1))
-    assert Enum.any?(hd(lines), &match?({:operator, "="}, &1))
-    assert Enum.any?(hd(lines), &match?({:string, ~s("hi")}, &1))
-    assert Enum.any?(hd(lines), &match?({:comment, "-- note"}, &1))
-    assert Enum.any?(List.last(lines), &match?({:keyword, "return"}, &1))
+    assert html =~ ~s(class="language-lua")
+    assert html =~ ~s(data-line="1")
   end
 
-  test "keeps multi-line Lua strings in one token type" do
-    lines = SourceHighlighter.lines("x = [[hello\nworld]]")
+  test "highlights lux.toml as toml" do
+    html =
+      SourceHighlighter.highlight("[package]\nname = \"lux\"\n", :lux_toml)
+      |> Phoenix.HTML.safe_to_string()
 
-    assert Enum.any?(hd(lines), &match?({:string, "[[hello"}, &1))
-    assert Enum.any?(List.last(lines), &match?({:string, "world]]"}, &1))
+    assert html =~ ~s(class="language-toml")
   end
 
-  test "does not treat TOML table headers as long strings" do
-    lines = SourceHighlighter.lines("[[package]]\nname = \"luxpkgs\"", :lux_toml)
+  test "escapes markup in the source" do
+    html =
+      SourceHighlighter.highlight("local x = \"<script>alert(1)</script>\"")
+      |> Phoenix.HTML.safe_to_string()
 
-    refute Enum.any?(hd(lines), &match?({:string, _}, &1))
-    assert Enum.any?(List.last(lines), &match?({:string, ~s("luxpkgs")}, &1))
-  end
-
-  test "preserves empty and trailing lines" do
-    assert length(SourceHighlighter.lines("a\n\nb")) == 3
-    assert length(SourceHighlighter.lines("a\n")) == 2
+    refute html =~ "<script>"
+    assert html =~ "&lt;script&gt;"
   end
 end
