@@ -179,7 +179,7 @@ defmodule Luxpkgs.PackagesTest do
     test "latest_release/1 skips yanked releases" do
       scope = user_scope_fixture()
       package = package_fixture(scope)
-      release_fixture(scope, package, version: "1.0.0")
+      release = release_fixture(scope, package, version: "1.0.0")
 
       release_fixture(scope, package,
         version: "2.0.0",
@@ -189,6 +189,7 @@ defmodule Luxpkgs.PackagesTest do
       package = Packages.get_package!(package.name)
       assert Packages.latest_version(package) == "1.0.0"
       assert Packages.latest_release(package).version == Version.parse!("1.0.0")
+      assert Packages.latest_release_date(package) == release.inserted_at
     end
 
     test "yanked releases stay available by exact version" do
@@ -240,6 +241,15 @@ defmodule Luxpkgs.PackagesTest do
       assert {:ok, {packages, meta}} = Packages.list_packages_paginated(%{})
       assert length(packages) == 1
       assert meta.total_count == 1
+    end
+
+    test "count_visible/0 counts only active packages" do
+      scope = user_scope_fixture()
+      package_fixture(scope)
+      package_fixture(scope) |> set_status!(:hidden)
+      package_fixture(scope) |> set_status!(:removed)
+
+      assert Packages.count_visible() == 1
     end
 
     test "list_packages/3 excludes non-active packages" do
