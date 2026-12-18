@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      const theme = localStorage.getItem("phx:theme");
+      if (theme && theme !== "system") document.documentElement.dataset.theme = theme;
+    </script>
+    <link rel="stylesheet" href="/assets/css/app.css" />
+    <title>JavaScript is off - Luxpkgs</title>
+  </head>
+  <body class="bg-base-100 antialiased">
+    <main class="min-h-screen flex items-center justify-center px-4">
+      <div class="w-full max-w-lg rounded-box border border-base-300 bg-base-100 p-6 sm:p-8">
+        <h1 class="text-2xl sm:text-3xl font-bold mb-3">Luxpkgs needs JavaScript</h1>
+        <p class="text-base-content/80 mb-3">
+          Luxpkgs uses JavaScript to render its pages. Turn JavaScript on in your browser, then reload this page.
+        </p>
+        <p class="text-base-content/80 mb-6">
+          Browsing packages, package pages, live search filtering, copy buttons, the theme switcher, reporting a package, and account setup forms all need JavaScript.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <.link href="https://lumen-oss.github.io" class="btn btn-outline">Read the docs</.link>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
