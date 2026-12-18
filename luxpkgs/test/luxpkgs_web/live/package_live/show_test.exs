@@ -129,7 +129,8 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
       |> element("#report_package_modal form[phx-submit='report_package']")
       |> render_submit(%{"reason" => "spam", "details" => "This is spam"})
 
-    assert html =~ "Report submitted. A moderator will review it."
+    assert html =~ "Report submitted"
+    assert html =~ "A moderator will review it."
     assert html =~ "Reported"
     refute has_element?(lv, "#report_package_modal")
     refute has_element?(lv, "button[aria-label='Report package']")
@@ -430,6 +431,7 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
 
     html = render_hook(lv, "copy_command", %{})
 
-    assert html =~ "Command copied to clipboard!"
+    assert html =~ "Copied"
+    assert html =~ "Command copied."
   end
 end
