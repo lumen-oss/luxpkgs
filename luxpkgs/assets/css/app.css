@@ -197,7 +197,7 @@
       oklch(var(--color-success) / 0.15) 0%,
       oklch(var(--color-success) / 0.1) 100%);
   border: 1px solid oklch(var(--color-success) / 0.3);
-  color: oklch(var(--color-success));
+  color: var(--color-base-content);
   box-shadow: 0 4px 12px oklch(var(--color-success) / 0.2);
   backdrop-filter: blur(8px);
 }
@@ -208,7 +208,7 @@
 
 @plugin "../vendor/daisyui-theme" {
   name: "dark";
-  default: true;
+  default: false;
   prefersdark: true;
   color-scheme: "dark";
   --color-base-100: oklch(0.29 0.029 284.46);
@@ -244,14 +244,14 @@
 
 @plugin "../vendor/daisyui-theme" {
   name: "light";
-  default: false;
+  default: true;
   prefersdark: false;
   color-scheme: "light";
   --color-base-100: oklch(0.9 0.0135 286.12);
   --color-base-200: oklch(0.85 0.0193 285.98);
   --color-base-300: oklch(0.8 0.0266 285.78);
   --color-base-content: oklch(0.24 0.0056 285.98);
-  --color-primary: oklch(0.50 0.16 252);
+  --color-primary: oklch(0.42 0.1228 252.57);
   --color-primary-content: oklch(1 0 0);
   --color-secondary: oklch(0.48 0.1979 343.02);
   --color-secondary-content: oklch(1 0 0);
@@ -267,7 +267,7 @@
   --color-warning-content: oklch(0 0 0);
   --color-error: oklch(0.49 0.187 27.67);
   --color-error-content: oklch(1 0 0);
-  --color-grey: oklch(0.64 0.0476 284.98);
+  --color-grey: oklch(0.42 0.0476 284.98);
   --radius-selector: 0.25rem;
   --radius-field: 0.5rem;
   --radius-box: 0.25rem;
@@ -280,6 +280,21 @@
 
 @theme {
   --color-grey: var(--color-grey);
+}
+
+/* daisyUI defaults leave input borders and placeholders too faint in light mode. */
+.input,
+.select,
+.textarea {
+  --input-color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+}
+
+.input::placeholder,
+.input input::placeholder,
+.textarea::placeholder,
+.textarea textarea::placeholder {
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  opacity: 1;
 }
 
 @custom-variant phx-click-loading ([".phx-click-loading&", ".phx-click-loading &"]);
