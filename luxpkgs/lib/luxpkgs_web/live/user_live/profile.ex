@@ -58,7 +58,9 @@ defmodule LuxpkgsWeb.UserLive.Profile do
   def handle_event("update_filter", params, socket) do
     clean_params =
       params
-      |> Enum.reject(fn {_key, value} -> value == "" end)
+      |> Enum.reject(fn {key, value} ->
+        value == "" or String.starts_with?(key, "_")
+      end)
       |> Map.new()
 
     {:noreply, push_patch(socket, to: ~p"/users/#{socket.assigns.user.username}?#{clean_params}")}
@@ -68,6 +70,7 @@ defmodule LuxpkgsWeb.UserLive.Profile do
     sort =
       case params["sort"] do
         "name" -> {"name", "asc"}
+        "downloads" -> {"downloads", "desc"}
         _ -> {"inserted_at", "desc"}
       end
 

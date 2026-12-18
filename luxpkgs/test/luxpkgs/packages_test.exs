@@ -115,6 +115,31 @@ defmodule Luxpkgs.PackagesTest do
       assert length(packages) == 2
       assert meta.total_count == 2
     end
+
+    test "list_packages_paginated/1 sorts by downloads and excludes hidden packages" do
+      scope = user_scope_fixture()
+      low = package_fixture(scope, %{name: "low_package"})
+      high = package_fixture(scope, %{name: "high_package"})
+      mid = package_fixture(scope, %{name: "mid_package"})
+      hidden = package_fixture(scope, %{name: "hidden_package"}) |> set_status!(:hidden)
+
+      for {package, count} <- [{low, 1}, {high, 5}, {mid, 3}, {hidden, 9}] do
+        release = release_fixture(scope, package)
+        for _ <- 1..count, do: Packages.increment_release_download_count(release)
+      end
+
+      assert {:ok, {packages, meta}} = Packages.list_packages_paginated(%{order_by: [:downloads]})
+
+      assert Enum.map(packages, & &1.name) == [
+               "high_package",
+               "mid_package",
+               "low_package"
+             ]
+
+      assert meta.total_count == 3
+      assert meta.page_size == 12
+      assert meta.total_pages == 1
+    end
   end
 
   describe "releases" do

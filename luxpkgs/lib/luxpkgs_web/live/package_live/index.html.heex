@@ -3,28 +3,22 @@
     <!-- Header Section -->
     <div class="bg-base-200 border-b border-base-300">
       <div class="page-container max-w-6xl py-6 lg:py-8">
-        <div class="mb-4 lg:mb-6">
-          <.link
-            navigate={~p"/"}
-            class="text-sm text-base-content/70 hover:text-primary transition-colors"
-          >
-            ← Back to home
-          </.link>
-        </div>
-
         <div class="flex flex-col gap-4 lg:gap-6">
-          <div>
-            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-base-content mb-3 lg:mb-4">
-              Browse Packages
-            </h1>
-            <p class="text-base-content/80 text-base lg:text-lg leading-relaxed">
-              Discover and explore our collection of Lua packages
-            </p>
-          </div>
+          <.page_header
+            title="Browse Packages"
+            subtitle="Discover and explore our collection of Lua packages"
+            back_href={~p"/"}
+            back_label="← Back to home"
+          />
 
           <!-- Search and Filter Section -->
           <div class="bg-base-100 border border-base-300 rounded-box p-4 lg:p-6">
-            <.form for={%{}} phx-change="update_filter" class="space-y-4">
+            <.form
+              for={%{}}
+              phx-change="update_filter"
+              phx-submit="update_filter"
+              class="space-y-4"
+            >
               <div class="flex flex-col sm:flex-row gap-4">
                 <!-- Search Input -->
                 <div class="flex-1">
@@ -49,6 +43,9 @@
                   >
                     <option value="recent" selected={(@params["sort"] || "recent") == "recent"}>
                       Most Recent
+                    </option>
+                    <option value="downloads" selected={@params["sort"] == "downloads"}>
+                      Most Downloads
                     </option>
                     <option value="name" selected={@params["sort"] == "name"}>Name (A-Z)</option>
                   </select>
@@ -86,13 +83,6 @@
 
     <div class="page-container max-w-6xl py-6 lg:py-8">
       <%= if length(@packages) > 0 do %>
-        <!-- Pagination -->
-        <div class="flex justify-center pb-8 lg:mb-12 border-b border-base-300">
-          <div class="flop-pagination">
-            <Flop.Phoenix.pagination meta={@meta} path={~p"/packages"} />
-          </div>
-        </div>
-
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           <%= for package <- @packages do %>
             <.package
@@ -105,38 +95,33 @@
             />
           <% end %>
         </div>
+        <.pagination meta={@meta} path={~p"/packages"} />
       <% else %>
-        <!-- Empty State -->
-        <div class="text-center py-12 lg:py-16">
-          <div class="max-w-md mx-auto">
-            <div class="w-16 h-16 mx-auto mb-4 bg-base-200 border border-base-300 rounded-box flex items-center justify-center">
-              <.icon name={:folder} type={:outline} class="w-8 h-8 text-base-content/70" />
-            </div>
-
-            <%= if @params["search"] && @params["search"] != "" do %>
-              <h3 class="text-lg font-semibold text-base-content mb-2">
-                No packages found
-              </h3>
-              <p class="text-base-content/70 mb-4">
-                No packages match "{@params["search"]}". {available_package_count(@catalog_count)}
-              </p>
-              <.link navigate={~p"/packages"} class="btn btn-primary">
-                View All Packages
-              </.link>
-            <% else %>
-              <h3 class="text-lg font-semibold text-base-content mb-2">
-                No packages available
-              </h3>
-              <p class="text-base-content/70">
-                <%= if @catalog_count == 0 do %>
-                  No packages have been published yet. Check back later!
-                <% else %>
-                  {available_package_count(@catalog_count)}
-                <% end %>
-              </p>
-            <% end %>
-          </div>
-        </div>
+        <.empty_state
+          icon={:folder}
+          title={
+            if @params["search"] && @params["search"] != "",
+              do: "No packages found",
+              else: "No packages available"
+          }
+        >
+          <%= if @params["search"] && @params["search"] != "" do %>
+            <p class="text-base-content/70 mb-4">
+              No packages match "{@params["search"]}". {available_package_count(@catalog_count)}
+            </p>
+            <.link navigate={~p"/packages"} class="btn btn-primary">
+              View All Packages
+            </.link>
+          <% else %>
+            <p class="text-base-content/70">
+              <%= if @catalog_count == 0 do %>
+                No packages have been published yet. Check back later!
+              <% else %>
+                {available_package_count(@catalog_count)}
+              <% end %>
+            </p>
+          <% end %>
+        </.empty_state>
       <% end %>
     </div>
   </div>
