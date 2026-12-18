@@ -6,9 +6,12 @@ defmodule LuxpkgsWeb.PageLive do
   import LuxpkgsWeb.PackageBox
 
   def mount(_params, _session, socket) do
+    {:ok, {packages, meta}} = Packages.list_packages_paginated(%{page_size: 20})
+
     {:ok,
      socket
-     |> assign(:packages, Packages.list_packages(:exact, "", []) |> Map.get(:packages))
+     |> assign(:packages, packages)
+     |> assign(:total_count, meta.total_count)
      |> assign(:featured, featured_packages())
      |> assign(:active_users, Accounts.user_count())}
   end

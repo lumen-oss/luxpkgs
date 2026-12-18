@@ -44,6 +44,12 @@ defmodule Luxpkgs.Packages do
     where(query, [p], p.status == :active)
   end
 
+  def count_visible do
+    Package
+    |> visible()
+    |> Repo.aggregate(:count, :id)
+  end
+
   @doc """
   Returns a paginated list of packages using Flop.
 
@@ -726,6 +732,16 @@ defmodule Luxpkgs.Packages do
     case latest_release(package) do
       nil -> nil
       release -> to_string(release.version)
+    end
+  end
+
+  @doc """
+  Returns the inserted_at date of the highest release that is not yanked, or nil
+  """
+  def latest_release_date(%Package{} = package) do
+    case latest_release(package) do
+      nil -> nil
+      release -> release.inserted_at
     end
   end
 
