@@ -33,6 +33,8 @@ defmodule LuxpkgsWeb.Router do
   scope "/", LuxpkgsWeb do
     pipe_through :browser
 
+    get "/javascript-required", PageController, :javascript_required
+
     live_session :default, on_mount: [{LuxpkgsWeb.UserAuth, :mount_current_scope}] do
       live "/", PageLive
       live "/packages", PackageLive.Index, :index
