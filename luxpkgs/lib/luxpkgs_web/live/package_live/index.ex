@@ -14,18 +14,10 @@ defmodule LuxpkgsWeb.PackageLive.Index do
 
     case Packages.list_packages_paginated(flop_params) do
       {:ok, {packages, meta}} ->
-        {:noreply,
-         socket
-         |> assign(:packages, packages)
-         |> assign(:meta, meta)
-         |> assign(:params, params)}
+        {:noreply, assign_package_list(socket, packages, meta, params)}
 
       {:error, meta} ->
-        {:noreply,
-         socket
-         |> assign(:packages, [])
-         |> assign(:meta, meta)
-         |> assign(:params, params)}
+        {:noreply, assign_package_list(socket, [], meta, params)}
     end
   end
 
@@ -38,6 +30,20 @@ defmodule LuxpkgsWeb.PackageLive.Index do
 
     {:noreply, push_patch(socket, to: ~p"/packages?#{clean_params}")}
   end
+
+  defp assign_package_list(socket, packages, meta, params) do
+    catalog_count = if packages == [], do: Packages.count_visible()
+
+    socket
+    |> assign(:packages, packages)
+    |> assign(:meta, meta)
+    |> assign(:params, params)
+    |> assign(:catalog_count, catalog_count)
+  end
+
+  defp available_package_count(0), do: "No packages have been published yet."
+  defp available_package_count(1), do: "1 package is available."
+  defp available_package_count(count), do: "#{count} packages are available."
 
   # Convert simple URL params to Flop format
   defp convert_to_flop_params(params) do

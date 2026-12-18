@@ -123,6 +123,15 @@ defmodule LuxpkgsWeb.NavBar do
         <li>
           <.link
             class="btn btn-ghost text-grey hover:text-primary"
+            navigate={~p"/packages"}
+          >
+            <.icon name={:folder} type={:outline} />
+            <span class="mt-px">Packages</span>
+          </.link>
+        </li>
+        <li>
+          <.link
+            class="btn btn-ghost text-grey hover:text-primary"
             href="https://lumen-oss.github.io"
             target="_blank"
             rel="noopener"
@@ -169,6 +178,16 @@ defmodule LuxpkgsWeb.NavBar do
     >
       <div class="px-4 py-3">
         <ul class="menu menu-vertical w-full space-y-1">
+          <li>
+            <.link
+              class="btn btn-ghost justify-start text-grey hover:text-primary w-full min-h-12 px-4"
+              navigate={~p"/packages"}
+              phx-click={close_mobile_menu()}
+            >
+              <.icon name={:folder} type={:outline} class="size-5" />
+              <span class="ml-3">Packages</span>
+            </.link>
+          </li>
           <li>
             <.link
               class="btn btn-ghost justify-start text-grey hover:text-primary w-full min-h-12 px-4"

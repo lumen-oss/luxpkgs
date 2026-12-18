@@ -1,11 +1,15 @@
 defmodule LuxpkgsWeb.PackageBox do
   use LuxpkgsWeb, :html
 
+  alias Luxpkgs.Packages
+
   attr :name, :string, required: true
   attr :description, :string, default: ""
   attr :version, :string
   attr :download_count, :integer, default: 0
   attr :status, :atom, default: :active
+  attr :released_at, :any, default: nil
+  attr :featured, :boolean, default: false
 
   def package(assigns) do
     ~H"""
@@ -16,10 +20,13 @@ defmodule LuxpkgsWeb.PackageBox do
       <div class="h-full flex flex-col bg-base-100 border border-base-300 rounded-box hover:border-primary/40 transition-colors duration-200 p-6">
         <div class="space-y-4">
           <div class="flex items-start justify-between">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-lg font-semibold text-base-content group-hover:text-primary transition-colors">
                 {@name}
               </h2>
+              <span :if={@featured} class="badge badge-primary badge-sm gap-1">
+                <.icon name={:star} type={:outline} class="w-3 h-3" /> Featured
+              </span>
               <span :if={@status == :hidden} class="badge badge-warning badge-sm">Hidden</span>
               <span :if={@status == :removed} class="badge badge-error badge-sm">Removed</span>
             </div>
@@ -32,10 +39,14 @@ defmodule LuxpkgsWeb.PackageBox do
             {if @description != "", do: @description, else: "No description available"}
           </p>
 
-          <div class="pt-3 border-t border-base-300">
-            <div class="flex items-center space-x-2 text-xs text-base-content/70">
+          <div class="pt-3 border-t border-base-300 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-base-content/70">
+            <div class="flex items-center space-x-2">
               <.icon name={:download} type={:outline} class="w-3 h-3" />
               <span>{format_count(@download_count)} downloads</span>
+            </div>
+            <div :if={@released_at} class="flex items-center space-x-1.5">
+              <.icon name={:clock} type={:outline} class="w-3 h-3" />
+              <span>{format_date(@released_at)}</span>
             </div>
           </div>
         </div>
@@ -44,12 +55,8 @@ defmodule LuxpkgsWeb.PackageBox do
     """
   end
 
-  defp latest_version(releases) do
-    releases
-    |> Enum.reject(& &1.yanked_at)
-    |> List.last()
-    |> then(&(&1 && Map.get(&1, :version)))
-  end
+  defp format_date(%DateTime{} = date), do: Calendar.strftime(date, "%b %d, %Y")
+  defp format_date(%NaiveDateTime{} = date), do: Calendar.strftime(date, "%b %d, %Y")
 
   attr :packages, :map, required: true
   attr :featured, :map, default: []
@@ -72,12 +79,14 @@ defmodule LuxpkgsWeb.PackageBox do
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <%= for %{name: name, summary: summary, releases: releases} <- @featured do %>
+            <%= for package <- @featured do %>
               <.package
-                name={name}
-                version={latest_version(releases)}
-                download_count={Enum.sum(for r <- releases, do: r.download_count)}
-                description={summary || ""}
+                name={package.name}
+                version={Packages.latest_version(package)}
+                released_at={Packages.latest_release_date(package)}
+                download_count={Enum.sum(for r <- package.releases, do: r.download_count)}
+                description={package.summary || ""}
+                featured={not is_nil(package.featured_at)}
               />
             <% end %>
           </div>
@@ -97,12 +106,14 @@ defmodule LuxpkgsWeb.PackageBox do
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <%= for %{name: name, summary: summary, releases: releases} <- Enum.take(@packages, 4) do %>
+            <%= for package <- recent_packages(@packages, @featured) do %>
               <.package
-                name={name}
-                version={latest_version(releases)}
-                download_count={Enum.sum(for r <- releases, do: r.download_count)}
-                description={summary || ""}
+                name={package.name}
+                version={Packages.latest_version(package)}
+                released_at={Packages.latest_release_date(package)}
+                download_count={Enum.sum(for r <- package.releases, do: r.download_count)}
+                description={package.summary || ""}
+                featured={not is_nil(package.featured_at)}
               />
             <% end %>
           </div>
@@ -128,5 +139,13 @@ defmodule LuxpkgsWeb.PackageBox do
       </div>
     </div>
     """
+  end
+
+  defp recent_packages(packages, featured) do
+    featured_ids = MapSet.new(featured, & &1.id)
+
+    packages
+    |> Enum.reject(&MapSet.member?(featured_ids, &1.id))
+    |> Enum.take(4)
   end
 end
