@@ -85,14 +85,16 @@ defmodule LuxpkgsWeb.UserLive.Keys do
                 <code
                   phx-no-format
                   id="generated-key"
+                  data-copy-feedback="copy-generated-key-label"
                   class="flex-1 text-sm font-mono px-3 py-2 rounded-box bg-base-100 border border-success/20 break-all"
                 >{@generated_key}</code>
                 <button
                   class="btn btn-neutral btn-sm gap-2"
-                  phx-click={JS.dispatch("phx:clipcopy", to: "#generated-key") |> JS.push("copy_key")}
+                  phx-click={JS.dispatch("phx:clipcopy", to: "#generated-key")}
                   title="Copy to clipboard"
                 >
-                  <.icon name={:clipboard} type={:outline} class="w-4 h-4" /> Copy
+                  <.icon name={:clipboard} type={:outline} class="w-4 h-4" />
+                  <span id="copy-generated-key-label" aria-live="polite">Copy</span>
                 </button>
               </div>
 
@@ -312,13 +314,6 @@ defmodule LuxpkgsWeb.UserLive.Keys do
 
   def handle_event("delete_key", _params, socket) do
     {:noreply, socket |> assign(:generated_key, nil)}
-  end
-
-  def handle_event("copy_key", _params, socket) do
-    socket
-    |> clear_flash()
-    |> put_flash(:info, "API key copied to clipboard!")
-    |> (&{:noreply, &1}).()
   end
 
   defp close_modal(socket, id), do: push_event(socket, "close_dialog", %{id: id})
