@@ -541,6 +541,64 @@ defmodule LuxpkgsWeb.CoreComponents do
     """
   end
 
+  attr :title, :string, required: true
+  attr :subtitle, :string, default: nil
+  attr :back_href, :string, default: nil
+  attr :back_label, :string, default: nil
+
+  def page_header(assigns) do
+    ~H"""
+    <div>
+      <div :if={@back_href} class="mb-4 lg:mb-6">
+        <.link
+          navigate={@back_href}
+          class="text-sm text-base-content/70 hover:text-primary transition-colors"
+        >
+          {@back_label}
+        </.link>
+      </div>
+      <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-base-content mb-3 lg:mb-4">
+        {@title}
+      </h1>
+      <p :if={@subtitle} class="text-base-content/80 text-base lg:text-lg leading-relaxed">
+        {@subtitle}
+      </p>
+    </div>
+    """
+  end
+
+  attr :icon, :atom, required: true
+  attr :title, :string, required: true
+  attr :class, :string, default: "py-12 lg:py-16"
+  slot :inner_block, required: true
+
+  def empty_state(assigns) do
+    ~H"""
+    <div class={["text-center", @class]}>
+      <div class="max-w-md mx-auto">
+        <div class="w-16 h-16 mx-auto mb-4 bg-base-200 border border-base-300 rounded-box flex items-center justify-center">
+          <.icon name={@icon} type={:outline} class="w-8 h-8 text-base-content/70" />
+        </div>
+        <h3 class="text-lg font-semibold text-base-content mb-2">{@title}</h3>
+        {render_slot(@inner_block)}
+      </div>
+    </div>
+    """
+  end
+
+  attr :meta, :map, required: true
+  attr :path, :string, required: true
+
+  def pagination(assigns) do
+    ~H"""
+    <div class="flex justify-center pt-8 border-t border-base-300">
+      <div class="flop-pagination">
+        <Flop.Phoenix.pagination meta={@meta} path={@path} />
+      </div>
+    </div>
+    """
+  end
+
   def footer(assigns) do
     current_year = DateTime.utc_now().year
 

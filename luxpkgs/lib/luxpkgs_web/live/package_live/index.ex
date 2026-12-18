@@ -25,7 +25,7 @@ defmodule LuxpkgsWeb.PackageLive.Index do
     # Clean up empty values
     clean_params =
       params
-      |> Enum.reject(fn {_key, value} -> value == "" end)
+      |> Enum.reject(fn {key, value} -> value == "" or String.starts_with?(key, "_") end)
       |> Map.new()
 
     {:noreply, push_patch(socket, to: ~p"/packages?#{clean_params}")}
@@ -68,6 +68,11 @@ defmodule LuxpkgsWeb.PackageLive.Index do
           flop_params
           |> Map.put(:order_by, [:name])
           |> Map.put(:order_directions, [:asc])
+
+        "downloads" ->
+          flop_params
+          |> Map.put(:order_by, [:downloads])
+          |> Map.put(:order_directions, [:desc])
 
         _ ->
           flop_params
