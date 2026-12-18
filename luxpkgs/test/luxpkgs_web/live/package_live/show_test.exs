@@ -43,12 +43,47 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     %{conn: conn, user: user} = register_and_log_in_user(%{conn: conn})
     package = package_fixture(user_scope_fixture(user)) |> set_status!(:hidden, "Contains spam")
 
-    {:ok, _lv, html} = live(conn, ~p"/package/#{package.name}")
+    {:ok, lv, html} = live(conn, ~p"/package/#{package.name}")
 
     assert html =~ package.name
     assert html =~ "This package is hidden."
     assert html =~ "Contains spam"
+    refute html =~ "Download .rock"
+    refute has_element?(lv, "#package-install-command")
+    refute has_element?(lv, "#package-global-install-command")
+    refute has_element?(lv, "#package-luarocks-install-command")
+  end
+
+  test "active package leads with install commands and a secondary download link", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+    release_fixture(scope, package)
+
+    {:ok, lv, html} = live(conn, ~p"/package/#{package.name}")
+
+    assert html =~ "lx add #{package.name}"
+    assert html =~ "Run this in your project directory"
+    assert html =~ "Download .rock"
     refute html =~ "Download Latest"
+
+    assert has_element?(lv, "#package-install-command")
+    assert has_element?(lv, "#package-global-install-command")
+    assert has_element?(lv, "#package-luarocks-install-command")
+    assert has_element?(lv, "#install-methods-toggle[aria-expanded='false']")
+    assert has_element?(lv, "#install-methods-panel[data-open='false']")
+    assert has_element?(lv, ~s(a[href="/api/download/#{package.name}"]))
+
+    install_position = :binary.match(html, "lx add #{package.name}") |> elem(0)
+    download_position = :binary.match(html, "Download .rock") |> elem(0)
+    assert install_position < download_position
+
+    lv |> element("#install-methods-toggle") |> render_click()
+    assert has_element?(lv, "#install-methods-toggle[aria-expanded='true']")
+    assert has_element?(lv, "#install-methods-panel[data-open='true']")
+
+    lv |> element("#install-methods-toggle") |> render_click()
+    assert has_element?(lv, "#install-methods-toggle[aria-expanded='false']")
+    assert has_element?(lv, "#install-methods-panel[data-open='false']")
   end
 
   test "owners can yank and unyank a release", %{conn: conn} do

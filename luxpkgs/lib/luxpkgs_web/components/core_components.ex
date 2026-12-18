@@ -519,27 +519,23 @@ defmodule LuxpkgsWeb.CoreComponents do
 
   def command_block(assigns) do
     ~H"""
-    <div class="rounded-box border border-base-300 bg-base-200 p-3">
-      <div class="mb-2 flex items-center justify-between gap-3">
-        <span class="font-mono text-xs uppercase tracking-wide text-base-content/70">
-          {@label}
-        </span>
+    <div class="min-w-0">
+      <div class="mb-1.5 text-xs font-medium text-base-content/70">{@label}</div>
+      <div class="flex items-center gap-2 rounded-box bg-base-300 py-1 pl-3 pr-1">
+        <code
+          id={@id}
+          data-copy-feedback={"#{@id}-copy-label"}
+          class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap py-2 font-mono text-xs text-base-content sm:text-sm"
+        >{@command}</code>
         <button
           type="button"
-          class="btn btn-ghost btn-sm min-h-10 min-w-10 gap-1.5 font-mono text-xs"
+          class="btn btn-ghost btn-sm min-h-10 min-w-20 shrink-0 gap-1.5 px-2.5 text-xs hover:bg-base-content/20 hover:text-base-content active:bg-base-content/25"
           phx-click={JS.dispatch("phx:clipcopy", to: "##{@id}")}
         >
           <.icon name={:clipboard} type={:outline} class="size-4" />
           <span id={"#{@id}-copy-label"} aria-live="polite">Copy</span>
           <span class="sr-only">{@label}</span>
         </button>
-      </div>
-      <div class="overflow-x-auto rounded-box bg-base-300 p-3 font-mono text-sm text-base-content">
-        <code
-          id={@id}
-          data-copy-feedback={"#{@id}-copy-label"}
-          class="whitespace-nowrap"
-        >{@command}</code>
       </div>
     </div>
     """
