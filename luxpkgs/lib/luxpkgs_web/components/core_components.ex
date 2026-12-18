@@ -35,9 +35,10 @@ defmodule LuxpkgsWeb.CoreComponents do
   @doc """
   Renders flash notices.
 
-  A flash value may carry a title before the first pipe:
-  `"Package hidden|busted-25 is hidden from the index."`. Without a title,
-  the kind's default title is used. An explicit `title` attribute wins.
+  A flash value can start with a title followed by a pipe, for example
+  `"Package hidden|busted-25 is hidden from the index."`. When no title is
+  present, the toast falls back to the default for its kind. An explicit
+  `title` attribute takes precedence.
 
   ## Examples
 
@@ -76,9 +77,6 @@ defmodule LuxpkgsWeb.CoreComponents do
     """
   end
 
-  @doc """
-  Renders the toast card shared by flash notices and the undo toast.
-  """
   attr :id, :string, default: nil
   attr :kind, :atom, values: [:info, :success, :warning, :error, :primary], required: true
   attr :icon, :atom, required: true
