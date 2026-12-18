@@ -78,7 +78,6 @@ const Dialog = {
   },
 };
 
-// Keeps a connection pill honest when the socket drops after first paint.
 const ConnectionStatus = {
   mounted() {
     this.update();

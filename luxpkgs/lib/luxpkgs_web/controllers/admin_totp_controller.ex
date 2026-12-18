@@ -92,7 +92,6 @@ defmodule LuxpkgsWeb.AdminTotpController do
     |> redirect(to: ~p"/setup-totp")
   end
 
-  # Keeps the page the admin came from across the verify round trip, like :user_return_to.
   defp remember_return_to(conn) do
     case return_path(get_req_header(conn, "referer")) do
       nil -> conn

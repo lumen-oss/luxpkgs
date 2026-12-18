@@ -91,9 +91,6 @@ defmodule Luxpkgs.Packages do
     end
   end
 
-  @doc """
-  Returns package and download totals per owner in a single query.
-  """
   def owner_stats_for(user_ids) when is_list(user_ids) do
     Package
     |> join(:left, [p], r in Luxpkgs.Packages.Release, on: r.package_id == p.id)
@@ -112,14 +109,10 @@ defmodule Luxpkgs.Packages do
 
   @user_packages_per_page 20
 
-  @doc """
-  Number of packages shown per page on the admin user detail.
-  """
   def user_packages_per_page, do: @user_packages_per_page
 
   @doc """
   Returns all packages owned by a user, including hidden and removed packages.
-  Results are paginated.
   """
   def list_packages_by_user(%User{id: user_id}, opts \\ []) do
     page = max(Keyword.get(opts, :page, 1), 1)
