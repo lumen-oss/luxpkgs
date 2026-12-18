@@ -100,6 +100,45 @@ defmodule LuxpkgsWeb.UserLive.ProfileTest do
       assert elem(bravo, 0) < elem(zeta, 0)
     end
 
+    test "sorts packages by most downloads", %{conn: conn} do
+      user = user_fixture()
+      scope = user_scope_fixture(user)
+
+      low = package_fixture(scope, %{name: "low_download_pkg"})
+      mid = package_fixture(scope, %{name: "mid_download_pkg"})
+      high = package_fixture(scope, %{name: "high_download_pkg"})
+
+      for {package, count} <- [{low, 1}, {mid, 3}, {high, 5}] do
+        release = release_fixture(scope, package)
+        for _ <- 1..count, do: Luxpkgs.Packages.increment_release_download_count(release)
+      end
+
+      {:ok, view, html} = live(conn, ~p"/users/#{user.username}?sort=downloads")
+
+      assert has_element?(view, "select[name='sort'] option[value='downloads'][selected]")
+
+      high_pos = :binary.match(html, high.name) |> elem(0)
+      mid_pos = :binary.match(html, mid.name) |> elem(0)
+      low_pos = :binary.match(html, low.name) |> elem(0)
+      assert high_pos < mid_pos
+      assert mid_pos < low_pos
+    end
+
+    test "filter changes remove LiveView internal params from the URL", %{conn: conn} do
+      user = user_fixture()
+      scope = user_scope_fixture(user)
+      package_fixture(scope, %{name: "profile_clean_pkg"})
+
+      {:ok, view, _html} = live(conn, ~p"/users/#{user.username}")
+
+      render_change(view, "update_filter", %{
+        "_target" => ["sort"],
+        "sort" => "name"
+      })
+
+      assert_patch(view, ~p"/users/#{user.username}?sort=name")
+    end
+
     test "owners see their hidden packages with a badge", %{conn: conn} do
       user = user_fixture()
       scope = user_scope_fixture(user)

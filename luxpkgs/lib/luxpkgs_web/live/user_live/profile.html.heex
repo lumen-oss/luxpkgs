@@ -67,7 +67,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <h2 class="text-lg lg:text-xl font-semibold text-base-content">Published Packages</h2>
 
-        <.form for={%{}} phx-change="update_filter" class="sm:w-48">
+        <.form for={%{}} phx-change="update_filter" phx-submit="update_filter" class="sm:w-48">
           <select
             name="sort"
             aria-label="Sort packages"
@@ -76,17 +76,24 @@
             <option value="recent" selected={(@params["sort"] || "recent") == "recent"}>
               Most Recent
             </option>
+            <option value="downloads" selected={@params["sort"] == "downloads"}>
+              Most Downloads
+            </option>
             <option value="name" selected={@params["sort"] == "name"}>Name (A-Z)</option>
           </select>
         </.form>
       </div>
 
       <%= if @packages == [] do %>
-        <div class="bg-base-200 border border-base-300 rounded-box p-10 text-center">
+        <.empty_state
+          icon={:folder}
+          title={
+            if @current_scope && @current_scope.user && @current_scope.user.id == @user.id,
+              do: "You have not published any packages yet",
+              else: "No published packages"
+          }
+        >
           <%= if @current_scope && @current_scope.user && @current_scope.user.id == @user.id do %>
-            <h3 class="text-lg font-semibold text-base-content mb-2">
-              You have not published any packages yet
-            </h3>
             <p class="text-base-content/70 mb-4">
               Packages are uploaded with the lux CLI or luarocks.
             </p>
@@ -103,16 +110,10 @@
               This user has not published any packages yet.
             </p>
           <% end %>
-        </div>
+        </.empty_state>
       <% else %>
         <div class="text-sm text-base-content/70 mb-4">
           Showing {length(@packages)} of {@meta.total_count} packages
-        </div>
-
-        <div class="flex justify-center pb-8 mb-4 border-b border-base-300">
-          <div class="flop-pagination">
-            <Flop.Phoenix.pagination meta={@meta} path={~p"/users/#{@user.username}"} />
-          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -120,12 +121,15 @@
             <.package
               name={package.name}
               version={Luxpkgs.Packages.latest_version(package)}
+              released_at={Luxpkgs.Packages.latest_release_date(package)}
               download_count={Enum.sum(for(r <- package.releases, do: r.download_count))}
               description={package.summary || ""}
               status={package.status}
+              featured={not is_nil(package.featured_at)}
             />
           <% end %>
         </div>
+        <.pagination meta={@meta} path={~p"/users/#{@user.username}"} />
       <% end %>
     </div>
   <% end %>

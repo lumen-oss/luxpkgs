@@ -84,4 +84,72 @@ defmodule LuxpkgsWeb.PageLiveTest do
     assert html =~ "No packages have been published yet."
     refute html =~ "0 packages are available"
   end
+
+  test "sorts by most downloads and puts pagination below the results", %{conn: conn} do
+    scope = user_scope_fixture()
+
+    packages =
+      for i <- 1..13 do
+        package_fixture(scope, %{name: "scan_#{String.pad_leading(Integer.to_string(i), 2, "0")}"})
+      end
+
+    [high, mid, low | _] = packages
+
+    high_release =
+      for {package, count} <- [{high, 5}, {mid, 3}, {low, 1}], reduce: nil do
+        acc ->
+          release = release_fixture(scope, package)
+          for _ <- 1..count, do: Packages.increment_release_download_count(release)
+          if package == high, do: release, else: acc
+      end
+
+    {:ok, view, html} = live(conn, ~p"/packages?sort=downloads")
+
+    assert has_element?(view, "select[name='sort'] option[value='downloads'][selected]")
+    assert html =~ Calendar.strftime(high_release.inserted_at, "%b %d, %Y")
+
+    high_pos = :binary.match(html, high.name) |> elem(0)
+    mid_pos = :binary.match(html, mid.name) |> elem(0)
+    low_pos = :binary.match(html, low.name) |> elem(0)
+    assert high_pos < mid_pos
+    assert mid_pos < low_pos
+
+    grid_pos =
+      :binary.match(html, ~s(class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"))
+      |> elem(0)
+
+    pagination_pos = :binary.match(html, "flop-pagination") |> elem(0)
+    assert grid_pos < pagination_pos
+  end
+
+  test "filter changes remove LiveView internal params from the URL", %{conn: conn} do
+    scope = user_scope_fixture()
+    package_fixture(scope, %{name: "clean_url_package"})
+
+    {:ok, view, _html} = live(conn, ~p"/packages")
+
+    render_change(view, "update_filter", %{
+      "_target" => ["search"],
+      "search" => "clean",
+      "sort" => "recent"
+    })
+
+    assert_patch(view, ~p"/packages?search=clean&sort=recent")
+  end
+
+  test "submitting the search form patches the URL without a reload", %{conn: conn} do
+    scope = user_scope_fixture()
+    package_fixture(scope, %{name: "submit_search_pkg"})
+
+    {:ok, view, _html} = live(conn, ~p"/packages")
+
+    view
+    |> form("form[phx-submit='update_filter']", %{
+      "search" => "busted",
+      "sort" => "downloads"
+    })
+    |> render_submit()
+
+    assert_patch(view, ~p"/packages?search=busted&sort=downloads")
+  end
 end
