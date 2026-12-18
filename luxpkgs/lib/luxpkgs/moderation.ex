@@ -51,13 +51,10 @@ defmodule Luxpkgs.Moderation do
   end
 
   @doc """
-  Lists reports, oldest first. The queue stops at 100 rows.
+  Lists reports, oldest first.
   """
   @reports_per_page 20
 
-  @doc """
-  Number of reports shown per page.
-  """
   def reports_per_page, do: @reports_per_page
 
   def list_reports(opts \\ []) do
@@ -72,9 +69,6 @@ defmodule Luxpkgs.Moderation do
     |> Repo.all()
   end
 
-  @doc """
-  Counts reports matching the same filters as `list_reports/1`.
-  """
   def count_reports(opts \\ []) do
     opts
     |> reports_query()

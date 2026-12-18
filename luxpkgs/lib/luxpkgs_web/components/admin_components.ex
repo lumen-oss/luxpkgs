@@ -1,7 +1,4 @@
 defmodule LuxpkgsWeb.AdminComponents do
-  @moduledoc """
-  Helpers shared by the admin screens.
-  """
   use Phoenix.Component
 
   import LuxpkgsWeb.CoreComponents, only: [icon: 1]
@@ -48,9 +45,6 @@ defmodule LuxpkgsWeb.AdminComponents do
   attr :hint, :string, default: nil
   attr :clear, :string, default: nil
 
-  @doc """
-  Explains an empty list, and offers a way out when filters caused it.
-  """
   def empty_state(assigns) do
     ~H"""
     <div class="rounded-box border border-dashed border-base-300 bg-base-100 p-8 text-center">
@@ -70,9 +64,6 @@ defmodule LuxpkgsWeb.AdminComponents do
   attr :count, :integer, required: true
   slot :inner_block, required: true
 
-  @doc """
-  Keeps the filter form collapsed on phones while the active count stays visible.
-  """
   def filter_disclosure(assigns) do
     ~H"""
     <details id={@id} class="admin-filters" phx-hook="ResponsiveDetails">
@@ -85,9 +76,6 @@ defmodule LuxpkgsWeb.AdminComponents do
     """
   end
 
-  @doc """
-  Counts the filters that differ from the form defaults.
-  """
   def active_filter_count(filters, defaults) do
     Enum.count(defaults, fn {key, default} ->
       Map.get(filters, key) not in [nil, "", default]
@@ -98,9 +86,6 @@ defmodule LuxpkgsWeb.AdminComponents do
     path <> "?" <> URI.encode_query(Map.put(params, "page", page))
   end
 
-  @doc """
-  Drops blank values and the defaults of a filter form.
-  """
   def clean_params(params, defaults) do
     params
     |> Map.take(Map.keys(defaults))
@@ -110,9 +95,6 @@ defmodule LuxpkgsWeb.AdminComponents do
 
   attr :at, :any, required: true
 
-  @doc """
-  Shows how long ago something happened, with the exact time on hover.
-  """
   def relative_time(assigns) do
     ~H"""
     <span :if={@at} title={format_date(@at)}>{format_age(@at)}</span>
@@ -127,9 +109,6 @@ defmodule LuxpkgsWeb.AdminComponents do
     end
   end
 
-  @doc """
-  Turns a status atom into the label shown next to a badge.
-  """
   def status_label(status), do: status |> to_string() |> String.capitalize()
 
   def status_badge(:active), do: "badge badge-success badge-sm md:badge-md"
