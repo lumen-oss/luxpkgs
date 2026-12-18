@@ -1,6 +1,4 @@
 defmodule LuxpkgsRockspecVerifier.Rockspec do
-  # Kong's 48 KB rockspec measures ~525k reductions; the old 500-reduction
-  # budget killed it. 750k leaves margin without a generous cap.
   @execution_limits %{max_reductions: 750_000, max_time: 1_000}
 
   def verify(rockspec, attrs) do
@@ -58,16 +56,16 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
   end
 
   defp validate_format(state) do
-    case Luerl.get_table_keys_dec(state, ["rockspec_format"]) do
-      {:ok, "3.0", _} -> :ok
+    case get_value(state, "rockspec_format") do
+      "3.0" -> :ok
       _ -> :error
     end
   end
 
   defp validate_identity(state, expected_name, expected_version) do
     with {:ok, %Version{}} <- Version.parse(expected_version),
-         {:ok, ^expected_name, _} <- Luerl.get_table_keys_dec(state, ["package"]),
-         {:ok, ^expected_version, _} <- Luerl.get_table_keys_dec(state, ["version"]) do
+         ^expected_name <- get_value(state, "package"),
+         ^expected_version <- get_value(state, "version") do
       :ok
     else
       _ -> :error
@@ -114,11 +112,11 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
       case description do
         description when is_list(description) ->
           {
-            description |> table_get("summary") |> string_or_nil(),
-            description |> table_get("detailed") |> string_or_nil(),
-            description |> table_get("license") |> string_or_nil(),
-            description |> table_get("homepage") |> string_or_nil(),
-            description |> table_get("issues_url") |> string_or_nil(),
+            get_string(description, "summary"),
+            get_string(description, "detailed"),
+            get_string(description, "license"),
+            get_string(description, "homepage"),
+            get_string(description, "issues_url"),
             description |> table_get("labels") |> string_list()
           }
 
@@ -151,6 +149,10 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
       {:ok, value, _} -> value
       _ -> nil
     end
+  end
+
+  defp get_string(table, field) when is_list(table) do
+    table |> table_get(field) |> string_or_nil()
   end
 
   defp get_string(state, field) do
