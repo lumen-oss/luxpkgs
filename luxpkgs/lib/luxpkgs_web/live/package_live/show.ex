@@ -27,6 +27,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
            |> assign(:package, Luxpkgs.Repo.preload(package, :user))
            |> assign(:metadata, latest_metadata(package))
            |> assign(:report_state, report_state(socket, package, owner?))
+           |> assign(:install_methods_open, false)
            |> assign(:page_title, package.name)}
         else
           {:ok,
@@ -70,6 +71,10 @@ defmodule LuxpkgsWeb.PackageLive.Show do
 
   def handle_event("unyank_release", %{"id" => id}, socket) do
     set_release_yanked(socket, id, :unyank)
+  end
+
+  def handle_event("toggle_install_methods", _params, socket) do
+    {:noreply, update(socket, :install_methods_open, &(!&1))}
   end
 
   defp set_release_yanked(socket, id, action) do
