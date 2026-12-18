@@ -72,14 +72,15 @@ defmodule LuxpkgsWeb.AdminLive.AuditTest do
       metadata: %{"note" => "resolved"}
     })
 
-    {:ok, _lv, html} = live(admin_conn(conn, :admin), ~p"/admin/audit")
+    {:ok, lv, html} = live(admin_conn(conn, :admin), ~p"/admin/audit")
 
     assert html =~ "Audit log"
     assert html =~ "older-target"
     assert html =~ "newer-target"
     assert :binary.match(html, "newer-target") < :binary.match(html, "older-target")
-    assert html =~ "Live"
-    assert html =~ "2 loaded"
+    assert html =~ ~s(data-status="live")
+    assert html =~ "Showing 2"
+    assert lv |> element("a[aria-current='true']") |> render() =~ "All"
   end
 
   test "filters by type, actor, and search", %{conn: conn} do

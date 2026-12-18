@@ -49,6 +49,8 @@ defmodule LuxpkgsWeb.AdminLive.UsersTest do
       assert html =~ username
       assert html =~ user.email
       assert has_element?(lv, "#user-row-#{user.id}")
+      assert has_element?(lv, "#user-row-#{user.id} td span[title]")
+      refute has_element?(lv, "th", "ID")
       assert has_element?(lv, "a[aria-current='page'][href='/admin/users']")
       assert has_element?(lv, "nav.dock a[href='/admin/users']")
     end
@@ -165,6 +167,28 @@ defmodule LuxpkgsWeb.AdminLive.UsersTest do
       assert has_element?(lv, "#user-package-row-#{active_package.id}")
       assert has_element?(lv, "#user-package-row-#{hidden_package.id}")
       assert has_element?(lv, "#user-package-row-#{hidden_package.id}", "hidden")
+    end
+
+    test "pages the user packages", %{conn: conn} do
+      conn = admin_conn(conn, :admin)
+      target = user_fixture()
+      scope = Luxpkgs.Accounts.Scope.for_user(target)
+
+      packages =
+        for index <- 1..21 do
+          package_fixture(scope, %{name: "user_page_#{index}_#{target.id}"})
+        end
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/users/#{target.id}")
+
+      assert has_element?(lv, "a.join-item", "Next")
+
+      lv
+      |> element("a.join-item", "Next")
+      |> render_click()
+
+      assert has_element?(lv, "#user-package-row-#{List.first(packages).id}")
+      assert length(Regex.scan(~r/user-package-row-/, render(lv))) == 1
     end
 
     test "shows a not found card for an unknown user", %{conn: conn} do
