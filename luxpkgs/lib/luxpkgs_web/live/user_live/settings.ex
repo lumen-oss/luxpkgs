@@ -349,7 +349,11 @@ defmodule LuxpkgsWeb.UserLive.Settings do
                         >{TOTP.format_backup_code(code)}</li>
                       </ul>
 
-                      <span id="backup-codes-copy" class="hidden">{Enum.map_join(
+                      <span
+                        id="backup-codes-copy"
+                        data-copy-feedback="copy-backup-codes-label"
+                        class="hidden"
+                      >{Enum.map_join(
                         @backup_codes,
                         "\n",
                         &TOTP.format_backup_code/1
@@ -360,12 +364,10 @@ defmodule LuxpkgsWeb.UserLive.Settings do
                           id="copy-backup-codes"
                           type="button"
                           class="btn btn-neutral btn-sm"
-                          phx-click={
-                            JS.dispatch("phx:clipcopy", to: "#backup-codes-copy")
-                            |> JS.push("copy_codes")
-                          }
+                          phx-click={JS.dispatch("phx:clipcopy", to: "#backup-codes-copy")}
                         >
-                          <.icon name={:clipboard} type={:outline} class="w-4 h-4" /> Copy all
+                          <.icon name={:clipboard} type={:outline} class="w-4 h-4" />
+                          <span id="copy-backup-codes-label" aria-live="polite">Copy all</span>
                         </button>
                         <button
                           id="dismiss-backup-codes"
@@ -790,13 +792,6 @@ defmodule LuxpkgsWeb.UserLive.Settings do
 
   def handle_event("toggle_account", _params, socket) do
     {:noreply, update(socket, :account_open, &(not &1))}
-  end
-
-  def handle_event("copy_codes", _params, socket) do
-    socket
-    |> clear_flash()
-    |> put_flash(:info, "Recovery codes copied to clipboard!")
-    |> (&{:noreply, &1}).()
   end
 
   def handle_event("remove_tfa", %{"code" => code}, socket) do
