@@ -513,6 +513,38 @@ defmodule LuxpkgsWeb.CoreComponents do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end
 
+  attr :id, :string, required: true, doc: "the id of the command element"
+  attr :label, :string, required: true, doc: "the label above the command"
+  attr :command, :string, required: true, doc: "the command text"
+
+  def command_block(assigns) do
+    ~H"""
+    <div class="rounded-box border border-base-300 bg-base-200 p-3">
+      <div class="mb-2 flex items-center justify-between gap-3">
+        <span class="font-mono text-xs uppercase tracking-wide text-base-content/70">
+          {@label}
+        </span>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm min-h-10 min-w-10 gap-1.5 font-mono text-xs"
+          phx-click={JS.dispatch("phx:clipcopy", to: "##{@id}")}
+        >
+          <.icon name={:clipboard} type={:outline} class="size-4" />
+          <span id={"#{@id}-copy-label"} aria-live="polite">Copy</span>
+          <span class="sr-only">{@label}</span>
+        </button>
+      </div>
+      <div class="overflow-x-auto rounded-box bg-base-300 p-3 font-mono text-sm text-base-content">
+        <code
+          id={@id}
+          data-copy-feedback={"#{@id}-copy-label"}
+          class="whitespace-nowrap"
+        >{@command}</code>
+      </div>
+    </div>
+    """
+  end
+
   def footer(assigns) do
     current_year = DateTime.utc_now().year
 
