@@ -279,6 +279,19 @@ defmodule Luxpkgs.Packages do
   end
 
   @doc """
+  Returns the most recently uploaded active packages.
+  """
+  def list_recent(limit \\ 5) do
+    Package
+    |> visible()
+    |> order_by([p], desc: p.inserted_at, desc: p.id)
+    |> limit(^limit)
+    |> preload(:releases)
+    |> Repo.all()
+    |> Enum.map(&sort_releases/1)
+  end
+
+  @doc """
   Returns the list of packages with a given search query.
   Results are cached for 5 minutes to avoid repeated expensive queries.
   """
