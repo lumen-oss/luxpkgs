@@ -14,22 +14,50 @@ defmodule LuxpkgsWeb.PageLiveTest do
     curated = package_fixture(scope, %{name: "curated_package"})
     popular = package_fixture(scope, %{name: "popular_package"})
     release = release_fixture(scope, popular)
-    curated_release = release_fixture(scope, curated)
     Enum.each(1..3, fn _ -> Packages.increment_release_download_count(release) end)
 
     assert {:ok, _} = Packages.feature_package(admin, curated)
 
     {:ok, view, _html} = live(conn, ~p"/")
 
+    assert view |> element("#most-downloaded") |> render() =~ "popular_package"
+
+    new_packages_html = view |> element("#new-packages") |> render()
+    assert new_packages_html =~ "popular_package"
+    assert new_packages_html =~ "curated_package"
+
     featured_html = view |> element("#featured-packages") |> render()
     assert featured_html =~ "curated_package"
-    assert featured_html =~ "Featured"
-    assert featured_html =~ Calendar.strftime(curated_release.inserted_at, "%b %d, %Y")
     refute featured_html =~ "popular_package"
+  end
 
-    recent_html = view |> element("#recent-updates") |> render()
-    refute recent_html =~ "curated_package"
-    assert recent_html =~ "popular_package"
+  test "shows the three package boards with links and formatted metrics", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "board_package"})
+    release = release_fixture(scope, package)
+    Luxpkgs.Repo.update_all(Luxpkgs.Packages.Release, set: [download_count: 2310])
+
+    {:ok, view, html} = live(conn, ~p"/")
+
+    assert has_element?(view, ~s(#most-downloaded a[href="/package/board_package"]))
+    assert has_element?(view, "#most-downloaded .font-mono")
+
+    most_downloaded_html = view |> element("#most-downloaded") |> render()
+    assert most_downloaded_html =~ ~s(<span class="font-mono">2,310</span>)
+    assert most_downloaded_html =~ "downloads"
+
+    new_packages_html = view |> element("#new-packages") |> render()
+    assert new_packages_html =~ "board_package"
+    assert new_packages_html =~ to_string(release.version)
+    assert new_packages_html =~ "Uploaded just now"
+
+    featured_html = view |> element("#featured-packages") |> render()
+    assert featured_html =~ "board_package"
+    assert featured_html =~ ~s(<span class="font-mono">2,310</span>)
+    assert featured_html =~ "Updated just now"
+
+    assert html =~ "All 1 packages"
+    assert html =~ "Browse by downloads, upload date, or maintainer picks."
   end
 
   test "falls back to popular packages when none are curated", %{conn: conn} do
