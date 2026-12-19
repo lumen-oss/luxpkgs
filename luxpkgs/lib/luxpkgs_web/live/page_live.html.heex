@@ -1,7 +1,7 @@
 <Layouts.app flash={@flash} current_scope={@current_scope}>
   <!-- Hero Section -->
   <div class="min-h-[60vh] bg-base-100 flex items-center">
-    <div class="page-container flex flex-col-reverse lg:flex-row-reverse lg:items-center max-w-6xl py-8 lg:py-16 gap-8 lg:gap-16">
+    <div class="page-container flex flex-col-reverse lg:flex-row-reverse lg:items-center max-w-7xl py-8 lg:py-16 gap-8 lg:gap-16">
       <!-- Right Side - Actions -->
       <div class="flex-1 lg:max-w-md">
         <div class="bg-base-200 border border-base-300 rounded-box p-6 lg:p-8">
@@ -82,21 +82,14 @@
             </p>
           </div>
         </div>
-
-        <div class="flex flex-wrap gap-2 justify-center lg:justify-start px-4 lg:px-0">
-          <div class="bg-primary/10 text-primary border border-primary/20 px-2 sm:px-3 py-1 sm:py-1.5 text-xs font-medium rounded-box">
-            Lua Compatible
-          </div>
-          <div class="bg-secondary/10 text-secondary border border-secondary/20 px-2 sm:px-3 py-1 sm:py-1.5 text-xs font-medium rounded-box">
-            Open Source
-          </div>
-          <div class="bg-primary/5 text-primary border border-primary/15 px-2 sm:px-3 py-1 sm:py-1.5 text-xs font-medium rounded-box">
-            Rockspec Support
-          </div>
-        </div>
       </div>
     </div>
   </div>
 
-  <.packages packages={@packages} featured={@featured} />
+  <.packages
+    packages={@most_downloaded}
+    new_packages={@new_packages}
+    featured={@featured}
+    total_count={@total_count}
+  />
 </Layouts.app>
