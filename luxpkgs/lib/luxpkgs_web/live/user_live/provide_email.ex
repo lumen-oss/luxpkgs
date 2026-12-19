@@ -4,16 +4,23 @@ defmodule LuxpkgsWeb.UserLive.ProvideEmail do
   alias LuxpkgsWeb.Provider
 
   def mount(_params, session, socket) do
-    oauth_data = session["oauth_signup_token"]
+    case session["oauth_signup_token"] do
+      %{provider: provider} = oauth_data ->
+        changeset = User.email_changeset(%User{}, %{})
 
-    changeset = User.email_changeset(%User{}, %{})
+        {:ok,
+         socket
+         |> assign(:oauth_data, oauth_data)
+         |> assign(:provider, Provider.label(provider))
+         |> assign(:form, to_form(changeset))
+         |> assign(:page_title, "Provide Email")}
 
-    {:ok,
-     socket
-     |> assign(:oauth_data, oauth_data)
-     |> assign(:provider, Provider.label(oauth_data.provider))
-     |> assign(:form, to_form(changeset))
-     |> assign(:page_title, "Provide Email")}
+      _ ->
+        {:ok,
+         socket
+         |> put_flash(:error, "Your signup session expired. Please try authenticating again.")
+         |> redirect(to: ~p"/login")}
+    end
   end
 
   def handle_event("validate", %{"user" => user_params}, socket) do
@@ -81,7 +88,8 @@ defmodule LuxpkgsWeb.UserLive.ProvideEmail do
                 class="input min-w-full"
               />
               <p class="text-sm text-base-content/70">
-                This email will be used for account notifications and recovery.
+                Because your provider did not share a public email, we need one to finish signup.
+                We use it for account notifications and recovery, and it is not shown on your public profile.
               </p>
 
               <button type="submit" class="btn btn-primary min-w-full font-semibold">
