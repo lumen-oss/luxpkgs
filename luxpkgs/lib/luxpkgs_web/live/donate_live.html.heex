@@ -1,378 +1,390 @@
 <Layouts.app flash={@flash} current_scope={@current_scope}>
-  <div
-    id="donation-modal"
-    class="fixed inset-0 z-50 hidden"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="donation-modal-title"
-    phx-window-keydown={JS.add_class("hidden", to: "#donation-modal")}
-    phx-key="Escape"
-  >
-    <div
-      class="absolute inset-0 bg-black/80 backdrop-blur-sm"
-      phx-click={JS.add_class("hidden", to: "#donation-modal")}
-    >
-    </div>
-
-    <div class="relative z-10 flex items-center justify-center min-h-screen p-4">
-      <div class="donation-gradient donation-modal-panel bg-white/10 backdrop-blur-md border border-white/20 rounded-md w-full max-w-6xl max-h-[90vh] overflow-hidden shadow-2xl relative">
-        <div class="absolute -inset-4 bg-linear-to-r from-primary/35 via-secondary/35 to-primary/35 rounded-3xl blur-xl opacity-90">
-        </div>
-        <div class="absolute -inset-2 bg-linear-to-r from-primary/25 via-secondary/25 to-primary/25 rounded-2xl blur-lg">
-        </div>
-
-        <div class="relative z-10">
-          <div class="flex items-center justify-between p-6 border-b border-white/20">
-            <h3 id="donation-modal-title" class="text-xl font-bold text-white">
-              💝 Support Luxpkgs
-            </h3>
-            <button
-              class="btn btn-ghost btn-sm btn-circle text-white hover:bg-white/20"
-              aria-label="Close donation dialog"
-              phx-click={JS.add_class("hidden", to: "#donation-modal")}
+  <div class="flex-1 bg-base-100">
+    <section class="bg-base-200 border-b border-base-300">
+      <div class="page-container max-w-7xl py-12 lg:py-16">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-center lg:gap-8">
+          <div>
+            <p class="mb-3 inline-flex items-center gap-2 text-sm font-bold text-primary">
+              <.icon name={:heart} type={:outline} class="size-4" /> Community funded
+            </p>
+            <h1 class="mb-4 font-display text-3xl leading-tight font-bold text-base-content md:text-4xl">
+              Fund the package manager Lua developers rely on.
+            </h1>
+            <p class="mb-7 max-w-2xl text-base leading-relaxed text-base-content/70 lg:text-lg">
+              Luxpkgs is free to use. Keeping the site online, reviewing releases, and shipping fixes is not. Your donation pays for the servers, security work, and maintainer time behind every package you install.
+            </p>
+            <.link
+              href="#donate"
+              class="btn btn-primary min-h-12 gap-2.5 px-5 text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary w-full md:w-auto"
             >
-              <.icon name={:x} type={:outline} class="w-5 h-5" />
-            </button>
-          </div>
-
-          <div class="p-6">
-            <iframe
-              src="https://opencollective.com/embed/lumen-labs/donate"
-              class="w-full h-[70vh] rounded-sm border-0"
-              loading="lazy"
-              title="Donation form"
-            ></iframe>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="hero-glow pt-16 pb-4 lg:pt-20 lg:pb-6 relative overflow-hidden">
-    <div class="page-container max-w-4xl text-center relative z-10">
-      <div class="flex justify-center mb-6">
-        <.logo class="w-16 h-16 lg:w-20 lg:h-20 drop-shadow-lg" />
-      </div>
-      <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-base-content mb-4 bg-linear-to-r from-primary to-secondary bg-clip-text text-transparent">
-        Support the Lua Ecosystem
-      </h1>
-      <p class="text-base text-base-content/80 max-w-2xl mx-auto leading-relaxed mb-6">
-        Help us maintain and grow Luxpkgs - keeping Lua packages secure and accessible for developers worldwide.
-      </p>
-
-      <div class="flex flex-wrap justify-center gap-3 mb-8">
-        <div class="trust-badge px-3 py-1.5 rounded-full text-xs font-medium transform hover:scale-105 transition-transform">
-          <.icon name={:shield_check} type={:outline} class="size-3.5 inline mr-1.5" />
-          100% Open Source
-        </div>
-        <div class="trust-badge px-3 py-1.5 rounded-full text-xs font-medium transform hover:scale-105 transition-transform">
-          <.icon name={:users} type={:outline} class="size-3.5 inline mr-1.5" /> 1k+ Developers
-        </div>
-        <div class="trust-badge px-3 py-1.5 rounded-full text-xs font-medium transform hover:scale-105 transition-transform">
-          <.icon name={:folder} type={:outline} class="size-3.5 inline mr-1.5" /> 500+ Packages
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="bg-base-200 pt-4 lg:pt-6">
-    <div class="page-container max-w-7xl">
-      <div class="grid grid-cols-1 lg:grid-cols-9 gap-6 lg:gap-8 items-start">
-        <div class="lg:col-span-4 bg-linear-to-br from-base-100 to-base-100/95 rounded-xl p-5 lg:p-6 shadow-xl border border-primary/20 backdrop-blur-sm">
-          <div class="text-center mb-5">
-            <div class="w-14 h-14 bg-linear-to-br from-primary to-secondary rounded-full mx-auto mb-3 flex items-center justify-center">
-              <.icon name={:heart} type={:filled} class="size-7 text-white" />
-            </div>
-            <h2 class="text-xl lg:text-2xl font-bold text-base-content mb-2">
-              Our Mission
-            </h2>
-            <p class="text-sm text-primary font-medium">
-              Building the future of Lua package management
+              <.icon name={:heart} type={:outline} class="size-5" /> Donate on OpenCollective
+              <.icon name={:external_link} type={:outline} class="size-4" />
+            </.link>
+            <p class="mt-3 text-sm text-base-content/70">
+              OpenCollective handles one-time and monthly payments. Every contribution keeps Luxpkgs online.
             </p>
-          </div>
 
-          <div class="space-y-3 text-base-content/80">
-            <p class="text-sm leading-relaxed">
-              Luxpkgs exists to create a secure and accessible package ecosystem
-              for the Lua programming language. We believe that Lua's embedded
-              nature should not exclude it from easy and reliable module
-              hosting.
-            </p>
-            <p class="text-sm leading-relaxed">
-              We implement cutting-edge security practices in the package
-              management scene: we store zero sensitive data on our own
-              servers. If someone leaked our whole server infrastructure, they
-              won't have your API keys or passwords. We also have a dedicated,
-              isolated sandboxing service that ensures uploaded packages are
-              safe.
-            </p>
-            <p class="text-sm leading-relaxed">
-              Every contribution helps us maintain server infrastructure,
-              improve our security tools and support the volunteer community
-              that makes this ecosystem possible. Together, we're building
-              something that will benefit Lua developers for years to come.
-            </p>
-          </div>
-
-          <div class="grid grid-cols-2 gap-4 mt-5 pt-4 border-t border-primary/20">
-            <div class="text-center">
-              <div class="text-xl font-bold text-primary">1k+</div>
-              <div class="text-xs text-base-content/70">Developers</div>
-            </div>
-            <div class="text-center">
-              <div class="text-xl font-bold text-secondary">500+</div>
-              <div class="text-xs text-base-content/70">Packages</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-5 donation-gradient py-6 lg:py-8 relative rounded-2xl">
-          <div class="relative z-10">
-            <div class="donation-card rounded-2xl p-4 lg:p-5 relative overflow-hidden">
-              <div class="absolute -inset-4 bg-linear-to-r from-primary/35 via-secondary/35 to-primary/35 rounded-3xl blur-xl opacity-90">
+            <div class="mt-7 inline-flex flex-wrap items-center justify-between gap-4 rounded-box border border-base-300 bg-base-100 px-4 py-3 w-full md:w-auto">
+              <div class="flex items-center gap-2.5">
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-box bg-primary/10 text-primary">
+                  <.icon name={:package} type={:outline} class="size-5" />
+                </span>
+                <span
+                  id="packages-count"
+                  class="font-display text-xl leading-none font-bold text-primary"
+                >
+                  {@packages_count}
+                </span>
+                <span class="text-sm text-base-content/70">Packages</span>
               </div>
-              <div class="absolute -inset-2 bg-linear-to-r from-primary/25 via-secondary/25 to-primary/25 rounded-2xl blur-lg">
-              </div>
-
-              <div class="relative z-10">
-                <div class="text-center mb-5">
-                  <div class="w-16 h-16 bg-linear-to-br from-secondary to-primary rounded-full mx-auto mb-3 flex items-center justify-center shadow-lg">
-                    <.icon name={:gift} type={:filled} class="w-8 h-8 text-white" />
-                  </div>
-                  <h2 class="text-xl lg:text-2xl font-bold text-white mb-2">
-                    Make Your Contribution
-                  </h2>
-                  <p class="text-sm text-white/90">
-                    Choose an amount that works for you. Every contribution helps us serve the community better.
-                  </p>
-                </div>
-
-                <div class="relative">
-                  <div class="relative overflow-hidden rounded-xl">
-                    <iframe
-                      src="https://opencollective.com/embed/lumen-labs/donate"
-                      class="w-full h-100 lg:h-112.5 rounded-xl border-0 shadow-lg opacity-40 pointer-events-none"
-                      loading="lazy"
-                      title="Donation form preview"
-                      aria-hidden="true"
-                      tabindex="-1"
-                    ></iframe>
-
-                    <div class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-xl">
-                      <button
-                        class="btn btn-primary btn-md gap-2 shadow-lg hover:shadow-xl transition-all duration-200"
-                        phx-click={JS.remove_class("hidden", to: "#donation-modal")}
-                      >
-                        <.icon name={:external_link} type={:outline} class="w-5 h-5" />
-                        Click to Expand
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-2 text-white/80 justify-center p-5">
-                  <.icon name={:shield_check} type={:outline} class="w-4 h-4 text-success" />
-                  <span class="text-sm">Secured by OpenCollective</span>
-                </div>
-
-                <div class="text-center mb-4">
-                  <a
-                    href="https://opencollective.com/lumen-labs/donate"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-2 text-sm text-base-content/80 hover:text-base-content transition-colors duration-200 group"
-                  >
-                    Don't like the embed? Go to the full site here
-                    <.icon
-                      name={:external_link}
-                      type={:outline}
-                      class="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-200"
-                    />
-                  </a>
-                </div>
+              <span class="h-7 w-px bg-base-300" aria-hidden="true"></span>
+              <div class="flex items-center gap-2.5">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-box bg-primary/10 text-primary">
+                  <.icon name={:users} type={:outline} class="size-5" />
+                </span>
+                <span
+                  id="active-users-count"
+                  class="font-display text-xl leading-none font-bold text-primary"
+                >
+                  {@active_users}
+                </span>
+                <span class="text-sm text-base-content/70">Active Users</span>
               </div>
             </div>
           </div>
+
+          <aside class="rounded-box border border-base-300 bg-base-100 p-6 lg:p-8">
+            <div class="mb-2 flex items-center gap-3">
+              <span class="flex size-10 shrink-0 items-center justify-center rounded-box bg-primary/10 text-primary">
+                <.icon name={:currency_dollar} type={:outline} class="size-5" />
+              </span>
+              <h2 class="font-display text-xl leading-tight font-bold text-base-content lg:text-2xl">
+                Open source still has a bill.
+              </h2>
+            </div>
+            <p class="mb-5 text-base-content/70">
+              Servers, security checks, and maintainer time do not pay for themselves.
+            </p>
+
+            <ul class="space-y-4">
+              <li class="flex items-start gap-3">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-box bg-primary/10 text-primary">
+                  <.icon name={:folder} type={:outline} class="size-4" />
+                </span>
+                <div>
+                  <strong class="block text-sm font-semibold text-base-content">Hosting and downloads</strong>
+                  <span class="block text-sm text-base-content/70">
+                    Keep the Luxpkgs site and package files online.
+                  </span>
+                </div>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-box bg-primary/10 text-primary">
+                  <.icon name={:shield_check} type={:outline} class="size-4" />
+                </span>
+                <div>
+                  <strong class="block text-sm font-semibold text-base-content">Package verification</strong>
+                  <span class="block text-sm text-base-content/70">
+                    Run checks in an isolated sandboxing service.
+                  </span>
+                </div>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-box bg-primary/10 text-primary">
+                  <.icon name={:code} type={:outline} class="size-4" />
+                </span>
+                <div>
+                  <strong class="block text-sm font-semibold text-base-content">Maintenance</strong>
+                  <span class="block text-sm text-base-content/70">
+                    Support work on Lux, Luxpkgs, and the tools developers use every day.
+                  </span>
+                </div>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-box bg-primary/10 text-primary">
+                  <.icon name={:users} type={:outline} class="size-4" />
+                </span>
+                <div>
+                  <strong class="block text-sm font-semibold text-base-content">Community support</strong>
+                  <span class="block text-sm text-base-content/70">
+                    Give maintainers time to review releases and answer issues.
+                  </span>
+                </div>
+              </li>
+            </ul>
+
+            <p class="mt-5 border-t border-base-300 pt-4 text-sm font-semibold text-base-content">
+              If Luxpkgs saves you time, put something back so it keeps running.
+            </p>
+          </aside>
         </div>
       </div>
-    </div>
-  </div>
+    </section>
 
-  <div class="bg-base-200 py-12 lg:py-16">
-    <div class="page-container max-w-7xl">
-      <div class="text-center mb-12">
-        <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-base-content mb-4">
-          Meet the Team
-        </h2>
-        <p class="text-base text-base-content/80 max-w-2xl mx-auto">
-          We're all aligned and working together at the frontier of Lua package management.
-        </p>
+    <section class="bg-base-100 py-12 lg:py-16">
+      <div class="page-container max-w-7xl">
+        <div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+          <article class="h-full rounded-box border border-base-300 bg-base-100 p-6 lg:p-8">
+            <div class="mb-2 flex items-center gap-3">
+              <span class="flex size-10 shrink-0 items-center justify-center rounded-box bg-primary/10 text-primary">
+                <.icon name={:heart} type={:outline} class="size-5" />
+              </span>
+              <h2 class="font-display text-xl font-bold text-base-content lg:text-2xl">
+                Our Mission
+              </h2>
+            </div>
+            <p class="mb-5 text-base-content/70">Building the future of Lua package management</p>
+            <div class="space-y-4 leading-relaxed text-base-content/70">
+              <p>
+                Luxpkgs gives Lua developers one secure place to publish, find, and install packages. The registry should be easy to trust and hard to take for granted.
+              </p>
+              <p>
+                We keep sensitive data off our servers and run package verification in an isolated sandboxing service.
+              </p>
+              <p>
+                Donations pay for the infrastructure, security work, and community support that keep the registry running.
+              </p>
+            </div>
+          </article>
+
+          <div
+            id="donate"
+            class="flex h-full flex-col rounded-box border border-base-300 bg-base-100 p-6 lg:p-8"
+          >
+            <div class="mb-2 flex items-center gap-3">
+              <span class="flex size-10 shrink-0 items-center justify-center rounded-box bg-primary/10 text-primary">
+                <.icon name={:heart} type={:outline} class="size-5" />
+              </span>
+              <h2 class="font-display text-xl font-bold text-base-content lg:text-2xl">
+                Make Your Contribution
+              </h2>
+            </div>
+            <p class="mb-5 text-base-content/70">
+              Pick a one-time or monthly amount. Every contribution keeps Luxpkgs online.
+            </p>
+            <div class="relative h-[200px] w-full shrink-0 overflow-hidden rounded-box border border-base-300 bg-base-200">
+              <iframe
+                src="https://opencollective.com/embed/lumen-labs/donate"
+                title="Donate to Luxpkgs on OpenCollective"
+                loading="lazy"
+                tabindex="-1"
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-0 h-full w-full border-0"
+              />
+              <div class="absolute inset-0 flex items-center justify-center bg-black/40 p-4">
+                <button
+                  type="button"
+                  onclick="donation_modal.showModal()"
+                  class="btn btn-primary gap-2 shadow-lg"
+                  aria-haspopup="dialog"
+                  aria-controls="donation_modal"
+                >
+                  <.icon name={:external_link} type={:outline} class="size-4" /> Click to expand
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
+    </section>
 
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12">
-        <div class="bg-base-100 rounded-2xl p-6 lg:p-8 border border-primary/20 relative overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300">
-          <div class="relative z-10 text-center">
-            <div class="mb-6">
-              <div class="w-24 h-24 bg-linear-to-br from-primary to-secondary rounded-full mx-auto mb-4 flex items-center justify-center shadow-lg ring-2 ring-primary/20">
+    <section class="border-y border-base-300 bg-base-200 py-12 lg:py-16">
+      <div class="page-container max-w-7xl">
+        <div class="mb-8 text-center">
+          <h2 class="mb-2 font-display text-2xl font-bold text-base-content lg:text-3xl">
+            Meet the Team
+          </h2>
+          <p class="mx-auto max-w-2xl text-base-content/70">
+            We build and maintain Luxpkgs together.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <article class="flex h-full flex-col rounded-box border border-accent/60 bg-base-100 p-6">
+            <div class="mb-4 flex items-center gap-4">
+              <div class="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-accent/15 p-1">
                 <img
                   src="/images/vhyrro.png"
                   alt="Mariusz Czupryna"
-                  class="w-full h-full object-cover rounded-full"
+                  class="size-full rounded-full object-cover"
                 />
               </div>
-            </div>
-
-            <h3 class="text-xl lg:text-2xl font-bold text-base-content mb-2">Mariusz Czupryna</h3>
-            <div class="mb-3">
-              <span class="text-accent font-semibold text-lg">Vhyrro</span>
-            </div>
-            <div class="mb-4">
-              <span class="inline-block bg-accent/15 text-accent px-3 py-1 rounded-full text-sm font-medium border border-accent/20">
-                Project Lead
-              </span>
-            </div>
-
-            <p class="text-base-content/80 text-sm leading-relaxed mb-6">
-              Maintainer of all major Lumen Labs projects, passionate about integrating Lua into modern tools and workflows.
-            </p>
-
-            <div class="space-y-2 mb-6">
-              <div class="flex items-center justify-center gap-2 text-sm text-base-content/70">
-                <.icon name={:mail} type={:outline} class="w-4 h-4" />
-                <a
-                  href="mailto:vhyrro@gmail.com"
-                  class="hover:text-primary transition-colors duration-200"
-                >
-                  vhyrro@gmail.com
-                </a>
+              <div>
+                <h3 class="font-display text-lg leading-tight font-bold text-base-content">
+                  Mariusz Czupryna
+                </h3>
+                <p class="mt-0.5 text-sm font-bold text-accent">@Vhyrro</p>
+                <span class="mt-1 inline-flex items-center rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-bold text-accent">
+                  Project Lead
+                </span>
               </div>
             </div>
+            <p class="mb-4 flex-1 text-sm leading-relaxed text-base-content/70">
+              Maintainer of all major Lumen Labs projects, passionate about integrating Lua into modern tools and workflows.
+            </p>
+            <div class="flex flex-col gap-2 border-t border-base-300 pt-3.5 text-xs">
+              <.link
+                href="mailto:vhyrro@gmail.com"
+                class="inline-flex items-center gap-2 text-base-content/70 transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <.icon name={:mail} type={:outline} class="size-4 text-accent" />
+                <span>vhyrro@gmail.com</span>
+              </.link>
+              <.link
+                href="https://vhyrro.neorg.org"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 text-base-content/70 transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <.icon name={:external_link} type={:outline} class="size-4 text-accent" />
+                <span>Visit Website</span>
+              </.link>
+            </div>
+          </article>
 
-            <a
-              href="https://vhyrro.neorg.org"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-2 text-sm text-accent hover:text-accent/80 transition-colors duration-200 group"
-            >
-              <.icon name={:external_link} type={:outline} class="w-4 h-4" /> Visit Website
-            </a>
-          </div>
-        </div>
-
-        <div class="bg-base-100 rounded-2xl p-6 lg:p-8 border border-info/20 relative overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300">
-          <div class="absolute top-0 right-0 w-20 h-20 bg-info/8 rounded-full blur-3xl"></div>
-
-          <div class="relative z-10 text-center">
-            <div class="mb-6">
-              <div class="w-24 h-24 bg-linear-to-br from-info to-primary rounded-full mx-auto mb-4 flex items-center justify-center shadow-lg ring-2 ring-info/20">
+          <article class="flex h-full flex-col rounded-box border border-info/60 bg-base-100 p-6">
+            <div class="mb-4 flex items-center gap-4">
+              <div class="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-info/15 p-1">
                 <img
                   src="/images/marc.png"
                   alt="Marc Jakobi"
-                  class="w-full h-full object-cover rounded-full"
+                  class="size-full rounded-full object-cover"
                 />
               </div>
-            </div>
-
-            <h3 class="text-xl lg:text-2xl font-bold text-base-content mb-2">Marc Jakobi</h3>
-            <div class="mb-3">
-              <span class="text-info font-semibold text-lg">mrcjkb</span>
-            </div>
-            <div class="mb-4">
-              <span class="inline-block bg-info/15 text-info px-3 py-1 rounded-full text-sm font-medium border border-info/20">
-                Project Lead
-              </span>
-            </div>
-
-            <p class="text-base-content/80 text-sm leading-relaxed mb-6">
-              "Insanity is running the same build over and over again and getting different results."
-              <br /> Core maintainer of lux, lux.nvim and ecosystem integration.
-            </p>
-
-            <div class="space-y-2 mb-6">
-              <div class="flex items-center justify-center gap-2 text-sm text-base-content/70">
-                <.icon name={:mail} type={:outline} class="w-4 h-4" />
-                <a
-                  href="mailto:marc@jakobi.dev"
-                  class="hover:text-info transition-colors duration-200"
-                >
-                  marc@jakobi.dev
-                </a>
+              <div>
+                <h3 class="font-display text-lg leading-tight font-bold text-base-content">
+                  Marc Jakobi
+                </h3>
+                <p class="mt-0.5 text-sm font-bold text-info">@mrcjkb</p>
+                <span class="mt-1 inline-flex items-center rounded-full bg-info/15 px-2.5 py-0.5 text-xs font-bold text-info">
+                  Project Lead
+                </span>
               </div>
             </div>
+            <p class="mb-4 flex-1 text-sm leading-relaxed text-base-content/70">
+              "Insanity is running the same build over and over again and getting different results."<br />
+              Core maintainer of Lux, lux.nvim and ecosystem integration.
+            </p>
+            <div class="flex flex-col gap-2 border-t border-base-300 pt-3.5 text-xs">
+              <.link
+                href="mailto:marc@jakobi.dev"
+                class="inline-flex items-center gap-2 text-base-content/70 transition-colors hover:text-info focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <.icon name={:mail} type={:outline} class="size-4 text-info" />
+                <span>marc@jakobi.dev</span>
+              </.link>
+              <.link
+                href="https://mrcjkb.dev"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 text-base-content/70 transition-colors hover:text-info focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <.icon name={:external_link} type={:outline} class="size-4 text-info" />
+                <span>Visit Website</span>
+              </.link>
+            </div>
+          </article>
 
-            <a
-              href="https://mrcjkb.dev"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-2 text-sm text-info hover:text-info/80 transition-colors duration-200 group"
-            >
-              <.icon name={:external_link} type={:outline} class="w-4 h-4" /> Visit Website
-            </a>
-          </div>
-        </div>
-
-        <div class="bg-base-100 rounded-2xl p-6 lg:p-8 border border-success/20 relative overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300">
-          <div class="absolute top-0 right-0 w-20 h-20 bg-success/8 rounded-full blur-3xl"></div>
-
-          <div class="relative z-10 text-center">
-            <div class="mb-6">
-              <div class="w-24 h-24 bg-linear-to-br from-success to-secondary rounded-full mx-auto mb-4 flex items-center justify-center shadow-lg ring-2 ring-success/20">
+          <article class="flex h-full flex-col rounded-box border border-success/60 bg-base-100 p-6">
+            <div class="mb-4 flex items-center gap-4">
+              <div class="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-success/15 p-1">
                 <img
                   src="/images/ntb.png"
                   alt="Alejandro Martin"
-                  class="w-full h-full object-cover rounded-full"
+                  class="size-full rounded-full object-cover"
                 />
               </div>
-            </div>
-
-            <h3 class="text-xl lg:text-2xl font-bold text-base-content mb-2">Alejandro Martin</h3>
-            <div class="mb-3">
-              <span class="text-success font-semibold text-lg">NTB</span>
-            </div>
-            <div class="mb-4">
-              <span class="inline-block bg-success/15 text-success px-3 py-1 rounded-full text-sm font-medium border border-success/20">
-                UI/UX Developer
-              </span>
-            </div>
-
-            <p class="text-base-content/80 text-sm leading-relaxed mb-6">
-              Luxpkgs's creative force, designing interfaces that developers actually enjoy using. Bringing modern web standards to the Lua ecosystem.
-            </p>
-
-            <div class="space-y-2 mb-6">
-              <div class="flex items-center justify-center gap-2 text-sm text-base-content/70">
-                <.icon name={:mail} type={:outline} class="w-4 h-4" />
-                <a
-                  href="mailto:me@amartin.beer"
-                  class="hover:text-success transition-colors duration-200"
-                >
-                  me@amartin.beer
-                </a>
+              <div>
+                <h3 class="font-display text-lg leading-tight font-bold text-base-content">
+                  Alejandro Martin
+                </h3>
+                <p class="mt-0.5 text-sm font-bold text-success">@NTB</p>
+                <span class="mt-1 inline-flex items-center rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-bold text-success">
+                  Web Developer
+                </span>
               </div>
             </div>
-
-            <a
-              href="https://amartin.beer"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-2 text-sm text-success hover:text-success/80 transition-colors duration-200 group"
-            >
-              <.icon name={:external_link} type={:outline} class="w-4 h-4" /> Visit Website
-            </a>
-          </div>
+            <p class="mb-4 flex-1 text-sm leading-relaxed text-base-content/70">
+              Luxpkgs's creative force, designing interfaces that developers actually enjoy using. Bringing modern web standards to the Lua ecosystem.
+            </p>
+            <div class="flex flex-col gap-2 border-t border-base-300 pt-3.5 text-xs">
+              <.link
+                href="mailto:me@amartin.beer"
+                class="inline-flex items-center gap-2 text-base-content/70 transition-colors hover:text-success focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <.icon name={:mail} type={:outline} class="size-4 text-success" />
+                <span>me@amartin.beer</span>
+              </.link>
+              <.link
+                href="https://amartin.beer"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 text-base-content/70 transition-colors hover:text-success focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <.icon name={:external_link} type={:outline} class="size-4 text-success" />
+                <span>Visit Website</span>
+              </.link>
+            </div>
+          </article>
         </div>
       </div>
-    </div>
-  </div>
+    </section>
 
-  <div class="bg-base-100 py-8 border-t border-base-300/30">
-    <div class="page-container max-w-2xl text-center">
-      <h3 class="text-lg lg:text-xl font-semibold text-base-content mb-3">
-        Thank You for Supporting Open Source
-      </h3>
-      <p class="text-sm lg:text-base text-base-content/70">
-        Your contribution makes Lua better for developers everywhere.
-      </p>
-    </div>
+    <section class="bg-base-100 py-12 lg:py-16">
+      <div class="page-container max-w-7xl">
+        <div class="rounded-box border border-base-300 bg-base-100 px-6 py-10 text-center lg:py-12">
+          <span class="mx-auto mb-3 flex size-10 items-center justify-center rounded-box bg-primary/10 text-primary">
+            <.icon name={:heart} type={:outline} class="size-5" />
+          </span>
+          <h2 class="mb-2 font-display text-2xl font-bold text-base-content lg:text-3xl">
+            Thank You for Supporting Open Source
+          </h2>
+          <p class="mx-auto mb-2 max-w-2xl text-base-content/70">
+            Your contribution makes Lua better for developers everywhere.
+          </p>
+          <p class="font-semibold text-base-content">Help keep Luxpkgs online and moving.</p>
+        </div>
+      </div>
+    </section>
+    <dialog
+      id="donation_modal"
+      class="modal"
+      aria-labelledby="donation-modal-title"
+    >
+      <div class="modal-box flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-5xl flex-col overflow-hidden border border-base-300 bg-base-100 p-0">
+        <div class="flex items-center justify-between gap-3 border-b border-base-300 bg-base-200 px-4 py-3 sm:px-6">
+          <div class="flex items-center gap-3">
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-box bg-primary/10 text-primary">
+              <.icon name={:heart} type={:outline} class="size-5" />
+            </span>
+            <h2
+              id="donation-modal-title"
+              class="font-display text-lg font-bold text-base-content"
+            >
+              Support Luxpkgs
+            </h2>
+          </div>
+          <button
+            type="button"
+            onclick="donation_modal.close()"
+            class="btn btn-ghost btn-sm btn-square"
+            aria-label="Close donation dialog"
+          >
+            <.icon name={:x} type={:outline} class="size-4" />
+          </button>
+        </div>
+        <div class="min-h-0 flex-1 overflow-hidden p-2 sm:p-3">
+          <iframe
+            src="https://opencollective.com/embed/lumen-labs/donate"
+            title="Donate to Luxpkgs on OpenCollective"
+            loading="lazy"
+            class="h-[78vh] w-full border-0"
+          />
+        </div>
+      </div>
+      <form method="dialog" class="modal-backdrop bg-black/50">
+        <button>close</button>
+      </form>
+    </dialog>
   </div>
 </Layouts.app>
