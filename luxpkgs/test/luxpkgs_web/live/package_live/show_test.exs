@@ -516,4 +516,131 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
 
     assert html =~ "Command copied to clipboard!"
   end
+
+  test "package tabs switch graph panels and preserve URL state", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+    dependency = package_fixture(scope)
+    dependent = package_fixture(scope)
+    create_graph_release(scope, dependency, "1.0.0")
+    create_graph_release(scope, dependent, "1.0.0", ["#{package.name} >= 1.0"])
+    create_graph_release(scope, package, "1.0.0", ["#{dependency.name} >= 1.0"])
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
+    assert has_element?(lv, "div.tabs.tabs-lift[role='tablist']")
+
+    assert has_element?(
+             lv,
+             "a[role='tab'][aria-selected='true'][href='/package/#{package.name}']"
+           )
+
+    assert has_element?(lv, "a[role='tab'][href='/package/#{package.name}?tab=dependencies']")
+    assert has_element?(lv, "a[role='tab'][href='/package/#{package.name}?tab=dependents']")
+    refute has_element?(lv, "[data-graph-panel]")
+
+    {:ok, deps_lv, _html} =
+      live(conn, ~p"/package/#{package.name}?tab=dependencies")
+
+    assert has_element?(deps_lv, "[data-graph-panel][data-kind='dependencies']")
+
+    assert has_element?(
+             deps_lv,
+             "#package-graph-stage[data-kind='dependencies'][data-graph-payload]"
+           )
+
+    assert has_element?(deps_lv, "#package-graph-canvas[phx-update='ignore']")
+    assert has_element?(deps_lv, "select[name='version'] option[selected][value='1.0.0']")
+    assert has_element?(deps_lv, "button[data-graph-fit]")
+    assert has_element?(deps_lv, "[data-inspector-name]", package.name)
+    assert has_element?(deps_lv, "[data-inspector-version]", "1.0.0")
+    assert has_element?(deps_lv, "ul.sr-only li a[href='/package/#{dependency.name}']")
+
+    {:ok, dependents_lv, _html} =
+      live(conn, ~p"/package/#{package.name}?tab=dependents&version=1.0.0")
+
+    assert has_element?(dependents_lv, "[data-graph-panel][data-kind='dependents']")
+    assert has_element?(dependents_lv, "[data-inspector-meta]", "1 direct dependent")
+    assert has_element?(dependents_lv, "ul.sr-only li a[href='/package/#{dependent.name}']")
+
+    {:ok, invalid_tab_lv, _html} = live(conn, ~p"/package/#{package.name}?tab=unknown")
+
+    assert has_element?(
+             invalid_tab_lv,
+             "a[role='tab'][aria-selected='true'][href='/package/#{package.name}']"
+           )
+
+    refute has_element?(invalid_tab_lv, "[data-graph-panel]")
+  end
+
+  test "version selector patches both graph tabs", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+    dependency_a = package_fixture(scope)
+    dependency_b = package_fixture(scope)
+    create_graph_release(scope, dependency_a, "1.0.0")
+    create_graph_release(scope, dependency_b, "1.0.0")
+    create_graph_release(scope, package, "1.0.0", ["#{dependency_a.name} >= 1.0"])
+    create_graph_release(scope, package, "2.0.0", ["#{dependency_b.name} >= 1.0"])
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=dependencies")
+    assert has_element?(lv, "select[name='version'] option[selected][value='2.0.0']")
+    assert has_element?(lv, "ul.sr-only li a[href='/package/#{dependency_b.name}']")
+    refute has_element?(lv, "ul.sr-only li a[href='/package/#{dependency_a.name}']")
+
+    lv
+    |> form("#package-graph-controls-dependencies", %{
+      "tab" => "dependencies",
+      "version" => "1.0.0"
+    })
+    |> render_change()
+
+    assert_patch(lv, ~p"/package/#{package.name}?tab=dependencies&version=1.0.0")
+    assert has_element?(lv, "select[name='version'] option[selected][value='1.0.0']")
+    assert has_element?(lv, "ul.sr-only li a[href='/package/#{dependency_a.name}']")
+    refute has_element?(lv, "ul.sr-only li a[href='/package/#{dependency_b.name}']")
+
+    assert has_element?(
+             lv,
+             "a[role='tab'][href='/package/#{package.name}?tab=dependents&version=1.0.0']"
+           )
+  end
+
+  test "shows graph empty and error states", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+    create_graph_release(scope, package, "1.0.0")
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=dependencies")
+    assert has_element?(lv, "[data-inspector-version]", "1.0.0")
+    assert render(lv) =~ "No dependencies found for this release."
+
+    {:ok, dependents_lv, _html} =
+      live(conn, ~p"/package/#{package.name}?tab=dependents")
+
+    assert render(dependents_lv) =~ "No dependents found for this release."
+
+    {:ok, bad_version_lv, _html} =
+      live(conn, ~p"/package/#{package.name}?tab=dependencies&version=9.9.9")
+
+    assert render(bad_version_lv) =~ "Release not found"
+    refute has_element?(bad_version_lv, "#package-graph-stage")
+
+    no_release_package = package_fixture(scope)
+
+    {:ok, no_release_lv, _html} =
+      live(conn, ~p"/package/#{no_release_package.name}?tab=dependencies")
+
+    assert render(no_release_lv) =~ "No active releases"
+    assert render(no_release_lv) =~ "This package has no active releases to graph."
+  end
+
+  defp create_graph_release(scope, package, version, runtime \\ [], build \\ []) do
+    release_fixture(scope, package,
+      version: version,
+      metadata: %{
+        "dependencies" => runtime,
+        "build_dependencies" => build
+      }
+    )
+  end
 end

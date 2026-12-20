@@ -525,3 +525,37 @@ html[data-theme="light"] .source-pane .lumis .l-property {
   user-select: none;
 }
 
+.tabs.tabs-lift > .tab-content {
+  overflow: hidden;
+}
+
+.tabs.tabs-lift > .tab-content > [data-graph-panel] {
+  border: 0;
+  border-radius: 0;
+}
+
+.legend-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-radius: 999px;
+  border: 1.25px solid var(--color-primary);
+  background: var(--color-base-100);
+}
+
+.legend-dot.is-root {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.legend-dot.is-build {
+  border-color: var(--color-secondary);
+  border-style: dashed;
+}
+
+.legend-dot.is-missing {
+  border-color: var(--color-warning);
+  border-style: dotted;
+  background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+}
+
