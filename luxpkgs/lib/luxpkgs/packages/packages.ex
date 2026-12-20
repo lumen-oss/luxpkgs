@@ -11,6 +11,7 @@ defmodule Luxpkgs.Packages do
   alias Luxpkgs.Audit
   alias Luxpkgs.Repo
 
+  alias Luxpkgs.Packages.DependencyGraph
   alias Luxpkgs.Packages.Package
   alias Luxpkgs.Accounts.Scope
 
@@ -436,6 +437,7 @@ defmodule Luxpkgs.Packages do
         {:ok, %{package: package, audit: event}} ->
           package = Repo.preload(package, :releases)
           Audit.broadcast(event)
+          DependencyGraph.invalidate()
           broadcast(scope, {:created, package})
           {:ok, package}
 
@@ -502,6 +504,7 @@ defmodule Luxpkgs.Packages do
         |> case do
           {:ok, %{package: package, audit: event}} ->
             Audit.broadcast(event)
+            DependencyGraph.invalidate()
             broadcast(scope, {:updated, package})
             {:ok, package}
 
@@ -579,6 +582,7 @@ defmodule Luxpkgs.Packages do
       {:ok, %{package: package, audit: event}} ->
         Audit.broadcast(event)
         Cachex.clear(:search_cache)
+        DependencyGraph.invalidate()
         {:ok, package}
 
       {:error, _step, reason, _changes} ->
@@ -696,6 +700,7 @@ defmodule Luxpkgs.Packages do
       {:ok, %{package: package, audit: event}} ->
         Audit.broadcast(event)
         Cachex.clear(:search_cache)
+        DependencyGraph.invalidate()
         broadcast(Scope.for_package(package), {:updated, package})
         {:ok, package}
 
@@ -887,6 +892,7 @@ defmodule Luxpkgs.Packages do
         |> case do
           {:ok, %{release: release, audit: event}} ->
             Audit.broadcast(event)
+            DependencyGraph.invalidate()
             broadcast(scope, {:updated, release})
             {:ok, release}
 
@@ -971,6 +977,7 @@ defmodule Luxpkgs.Packages do
            |> Repo.transaction() do
         {:ok, %{release: release, audit: event}} ->
           Audit.broadcast(event)
+          DependencyGraph.invalidate()
           broadcast(scope, {:created, release})
           {:ok, release}
 

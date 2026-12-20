@@ -16,6 +16,17 @@ defmodule Luxpkgs.Packages.DependencyConstraint do
 
   def satisfies?(_version, _constraint), do: false
 
+  def compare_versions(left, right) do
+    with {:ok, parsed_left} <- parse_version_input(left),
+         {:ok, parsed_right} <- parse_version_input(right) do
+      compare_parsed_versions(parsed_left, parsed_right)
+    end
+  end
+
+  defp parse_version_input(%Version{} = version), do: parse_version(to_string(version))
+  defp parse_version_input(version) when is_binary(version), do: parse_version(version)
+  defp parse_version_input(_version), do: :error
+
   defp parse_version(text) do
     with {:ok, modrev, specrev} <- split_specrev(text) do
       case modrev do
@@ -675,6 +686,44 @@ defmodule Luxpkgs.Packages.DependencyConstraint do
   defp cmp_pre_segment({:num, _left}, {:alpha, _right}), do: :lt
   defp cmp_pre_segment({:alpha, _left}, {:num, _right}), do: :gt
   defp cmp_pre_segment({:alpha, left}, {:alpha, right}), do: compare_terms(left, right)
+
+  defp compare_parsed_versions(%{kind: :semver} = left, %{kind: :semver} = right) do
+    case compare_semver_base(left, right) do
+      :eq -> compare_terms(left.specrev, right.specrev)
+      ordering -> ordering
+    end
+  end
+
+  defp compare_parsed_versions(%{kind: :dev} = left, %{kind: :dev} = right) do
+    case compare_terms(left.specrev, right.specrev) do
+      :eq -> compare_terms(left.name, right.name)
+      ordering -> ordering
+    end
+  end
+
+  defp compare_parsed_versions(%{kind: :string} = left, %{kind: :string} = right) do
+    case compare_terms(left.specrev, right.specrev) do
+      :eq -> compare_terms(left.modrev, right.modrev)
+      ordering -> ordering
+    end
+  end
+
+  defp compare_parsed_versions(%{kind: :dev}, %{kind: :semver}), do: :gt
+  defp compare_parsed_versions(%{kind: :semver}, %{kind: :dev}), do: :lt
+  defp compare_parsed_versions(%{kind: :semver}, %{kind: :string}), do: :gt
+  defp compare_parsed_versions(%{kind: :string}, %{kind: :semver}), do: :lt
+  defp compare_parsed_versions(%{kind: :dev}, %{kind: :string}), do: :gt
+  defp compare_parsed_versions(%{kind: :string}, %{kind: :dev}), do: :lt
+
+  defp compare_semver_base(left, right) do
+    case compare_terms(
+           {left.major, left.minor, left.patch},
+           {right.major, right.minor, right.patch}
+         ) do
+      :eq -> cmp_prerelease(left.pre, right.pre)
+      ordering -> ordering
+    end
+  end
 
   defp compare_terms(left, right) when left < right, do: :lt
   defp compare_terms(left, right) when left > right, do: :gt
