@@ -130,4 +130,16 @@ defmodule Luxpkgs.Packages.DependencyConstraintTest do
     refute DependencyConstraint.satisfies?(nil, ">= 1.0")
     refute DependencyConstraint.satisfies?("1.0.0", nil)
   end
+
+  test "orders versions with Lux tiebreakers" do
+    assert DependencyConstraint.compare_versions("2.1.0.10-1", "2.1.0-1") == :gt
+    assert DependencyConstraint.compare_versions("1.0-2", "1.0-1") == :gt
+    assert DependencyConstraint.compare_versions("1.0.0-2", "1.0.0-10") == :lt
+    assert DependencyConstraint.compare_versions("1.0.0", "1.0.0-1") == :eq
+    assert DependencyConstraint.compare_versions("dev-1", "1.0.0") == :gt
+    assert DependencyConstraint.compare_versions("1.0.0", "scm-1") == :lt
+    assert DependencyConstraint.compare_versions("scm-1", "git-1") == :gt
+    assert DependencyConstraint.compare_versions("git-2", "git-1") == :gt
+    assert DependencyConstraint.compare_versions("bad", 1) == :error
+  end
 end
