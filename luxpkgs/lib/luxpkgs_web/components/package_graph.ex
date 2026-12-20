@@ -107,6 +107,7 @@ defmodule LuxpkgsWeb.PackageGraph do
           <div>
             <div
               id="package-graph-stage"
+              phx-hook="PackageGraph"
               data-graph-stage
               data-kind={@tab}
               data-graph-payload={Jason.encode!(@payload)}
@@ -115,12 +116,43 @@ defmodule LuxpkgsWeb.PackageGraph do
               class="graph-stage relative h-[300px] overflow-hidden bg-base-200/40 sm:h-[420px]"
             >
               <div id="package-graph-canvas" phx-update="ignore" class="absolute inset-0"></div>
+              <div data-tooltip class="graph-tooltip" hidden></div>
               <p
                 :if={@payload.edges == []}
                 class="pointer-events-none absolute inset-x-4 bottom-4 text-center text-sm text-base-content/60"
               >
                 {@empty_message}
               </p>
+            </div>
+            <div
+              data-graph-fallback
+              hidden
+              class="flex min-h-[300px] flex-col gap-3 bg-base-200/40 p-4 sm:min-h-[420px]"
+            >
+              <div>
+                <p class="font-medium text-base-content">Graph rendering is unavailable</p>
+                <p class="mt-1 text-sm text-base-content/70">
+                  This browser does not support WebGL2. Use the package list below.
+                </p>
+              </div>
+              <ul class="space-y-1.5 text-sm">
+                <li :for={node <- @payload.nodes}>
+                  <%= if node.missing do %>
+                    <span class="text-base-content/60">{node.label} is not published</span>
+                  <% else %>
+                    <.link
+                      navigate={~p"/package/#{node.package}"}
+                      class="text-primary hover:underline"
+                    >
+                      {node.label}
+                    </.link>
+                    <span class="font-mono text-xs text-base-content/60">{node.version}</span>
+                    <span :if={node.constraint} class="font-mono text-xs text-base-content/60">
+                      ({node.constraint})
+                    </span>
+                  <% end %>
+                </li>
+              </ul>
             </div>
             <.legend tab={@tab} runtime_label={@runtime_label} build_label={@build_label} />
             <ul class="sr-only" aria-label={"#{@tab} package list"}>

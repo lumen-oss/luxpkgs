@@ -1,4 +1,5 @@
 import Typed from "typed.js";
+import PackageGraph from "./package_graph";
 
 const CharacterCounter = {
   mounted() {
@@ -83,4 +84,5 @@ export default Hooks = {
   CharacterCounter: CharacterCounter,
   Dialog: Dialog,
   ReleaseNavigation: ReleaseNavigation,
+  PackageGraph: PackageGraph,
 }

@@ -6,7 +6,7 @@ defmodule Luxpkgs.Packages.DependencyGraph do
   alias Luxpkgs.Packages.Release
   alias Luxpkgs.Repo
 
-  @schema_version 1
+  @schema_version 2
   @max_nodes 250
   @max_depth 6
   @horizontal_spacing 96
@@ -172,6 +172,7 @@ defmodule Luxpkgs.Packages.DependencyGraph do
       kind: :root,
       summary: package.summary,
       constraint: nil,
+      parent_id: nil,
       meta: %{},
       missing: false,
       depth: 0
@@ -421,7 +422,7 @@ defmodule Luxpkgs.Packages.DependencyGraph do
                omitted_edges: state.omitted_edges + 1
            }}
         else
-          node = dependency_node(package, release, kind, constraint, depth)
+          node = dependency_node(package, release, kind, constraint, depth, parent.id)
 
           state = %{
             state
@@ -456,7 +457,7 @@ defmodule Luxpkgs.Packages.DependencyGraph do
                omitted_edges: state.omitted_edges + 1
            }}
         else
-          node = missing_node(package_name, constraint, reason, depth)
+          node = missing_node(package_name, constraint, reason, depth, parent.id)
 
           {:ok,
            %{
@@ -472,7 +473,7 @@ defmodule Luxpkgs.Packages.DependencyGraph do
     end
   end
 
-  defp dependency_node(package, release, kind, constraint, depth) do
+  defp dependency_node(package, release, kind, constraint, depth, parent_id) do
     version = to_string(release.version)
 
     %{
@@ -483,13 +484,14 @@ defmodule Luxpkgs.Packages.DependencyGraph do
       kind: kind,
       summary: package.summary,
       constraint: constraint,
+      parent_id: parent_id,
       meta: %{},
       missing: false,
       depth: depth
     }
   end
 
-  defp missing_node(package_name, constraint, reason, depth) do
+  defp missing_node(package_name, constraint, reason, depth, parent_id) do
     %{
       id: missing_node_id(package_name, constraint),
       package: package_name,
@@ -498,6 +500,7 @@ defmodule Luxpkgs.Packages.DependencyGraph do
       kind: :missing,
       summary: nil,
       constraint: constraint,
+      parent_id: parent_id,
       meta: %{reason: reason},
       missing: true,
       depth: depth

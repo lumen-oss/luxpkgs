@@ -3,6 +3,8 @@
   "packageManager": "pnpm@12.9.0",
   "dependencies": {
     "@tailwindcss/typography": "^0.5.20",
+    "graphology": "^0.26.0",
+    "sigma": "^4.1.0",
     "typed.js": "^2.1.0"
   }
 }

@@ -37,7 +37,7 @@ defmodule Luxpkgs.Packages.DependencyGraphTest do
     )
 
     assert {:ok, payload} = DependencyGraph.fetch(:dependencies, "root-pkg")
-    assert payload.schema_version == 1
+    assert payload.schema_version == 2
     assert payload.kind == :dependencies
     assert payload.package == "root-pkg"
     assert payload.root_version == "2.0.0"
