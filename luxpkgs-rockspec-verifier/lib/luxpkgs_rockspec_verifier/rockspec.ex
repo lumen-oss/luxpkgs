@@ -223,6 +223,7 @@ defmodule LuxpkgsRockspecVerifier.Rockspec do
     |> put_if("lua", get_string(state, "lua"))
     |> put_if("platforms", get_list(state, "supported_platforms") |> string_list())
     |> put_if("dependencies", get_list(state, "dependencies") |> string_list())
+    |> put_if("build_dependencies", get_list(state, "build_dependencies") |> string_list())
     |> put_if(
       "external_dependencies",
       get_list(state, "external_dependencies") |> external_dependencies()
