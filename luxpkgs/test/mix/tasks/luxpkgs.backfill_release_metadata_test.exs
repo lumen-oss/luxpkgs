@@ -5,12 +5,14 @@ defmodule Mix.Tasks.Luxpkgs.BackfillReleaseMetadataTest do
   import Luxpkgs.AccountsFixtures, only: [user_scope_fixture: 0]
   import Luxpkgs.PackagesFixtures
 
+  alias Luxpkgs.Manifests
   alias Luxpkgs.Packages.Release
   alias Luxpkgs.Repo
 
   setup {Req.Test, :verify_on_exit!}
 
   setup do
+    Manifests.reset()
     previous_storage = Application.get_env(:luxpkgs, :rockspec_storage)
     previous_endpoint = Application.get_env(:luxpkgs, :rockspec_parse_endpoint)
 
@@ -29,6 +31,7 @@ defmodule Mix.Tasks.Luxpkgs.BackfillReleaseMetadataTest do
     )
 
     on_exit(fn ->
+      Manifests.reset()
       restore_env(:rockspec_storage, previous_storage)
       restore_env(:rockspec_parse_endpoint, previous_endpoint)
       File.rm_rf!(storage)
@@ -82,6 +85,24 @@ defmodule Mix.Tasks.Luxpkgs.BackfillReleaseMetadataTest do
     assert second_output =~ "Updated: 0"
     assert second_output =~ "Skipped: 1"
     assert Repo.get!(Release, release.id).metadata == metadata
+  end
+
+  test "rebuilds manifests after backfilling metadata" do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "backfill-hook-pkg"})
+    stub_parser(fn _rockspec -> {:ok, %{"dependencies" => ["lua >= 5.4"]}} end)
+    release_fixture(scope, package, version: "1.0.0-1", rockspec: "valid rockspec")
+
+    {:ok, %{body: before_body}} = Manifests.get("manifest-5.1.json")
+    assert before_body =~ "backfill-hook-pkg"
+
+    output = run_task()
+    assert output =~ "Updated: 1"
+
+    {:ok, %{body: after_lua51}} = Manifests.get("manifest-5.1.json")
+    {:ok, %{body: after_lua54}} = Manifests.get("manifest-5.4.json")
+    refute after_lua51 =~ "backfill-hook-pkg"
+    assert after_lua54 =~ "backfill-hook-pkg"
   end
 
   test "dry run reports changes without persisting them" do

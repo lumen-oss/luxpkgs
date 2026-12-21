@@ -45,6 +45,8 @@ config :luxpkgs,
   rockspec_verification_endpoint:
     "http://localhost:#{System.get_env("LUXPKGS_ROCKSPEC_VERIFIER_PORT", "5000")}/verify"
 
+config :luxpkgs, warm_manifests_on_boot: false
+
 # Configure Guardian for tests
 config :luxpkgs, Luxpkgs.Guardian,
   issuer: "luxpkgs",

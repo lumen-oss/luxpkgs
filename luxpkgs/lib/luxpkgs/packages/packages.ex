@@ -9,6 +9,7 @@ defmodule Luxpkgs.Packages do
   alias Luxpkgs.Admin.Admin
   alias Luxpkgs.Admin.Permissions
   alias Luxpkgs.Audit
+  alias Luxpkgs.Manifests
   alias Luxpkgs.Repo
 
   alias Luxpkgs.Packages.DependencyGraph
@@ -583,6 +584,7 @@ defmodule Luxpkgs.Packages do
         Audit.broadcast(event)
         Cachex.clear(:search_cache)
         DependencyGraph.invalidate()
+        Manifests.rebuild()
         {:ok, package}
 
       {:error, _step, reason, _changes} ->
@@ -640,13 +642,17 @@ defmodule Luxpkgs.Packages do
       if package.status == status do
         {:ok, package}
       else
-        moderate_package(
-          admin,
-          package,
-          action,
-          put_moderation_note(%{status: status}, attrs),
-          %{"from" => to_string(package.status), "to" => to_string(status)}
-        )
+        with {:ok, package} <-
+               moderate_package(
+                 admin,
+                 package,
+                 action,
+                 put_moderation_note(%{status: status}, attrs),
+                 %{"from" => to_string(package.status), "to" => to_string(status)}
+               ) do
+          Manifests.rebuild()
+          {:ok, package}
+        end
       end
     else
       {:error, :insufficient_permissions}
@@ -901,6 +907,7 @@ defmodule Luxpkgs.Packages do
           {:ok, %{release: release, audit: event}} ->
             Audit.broadcast(event)
             DependencyGraph.invalidate()
+            Manifests.rebuild()
             broadcast(scope, {:updated, release})
             {:ok, release}
 
@@ -986,6 +993,7 @@ defmodule Luxpkgs.Packages do
         {:ok, %{release: release, audit: event}} ->
           Audit.broadcast(event)
           DependencyGraph.invalidate()
+          Manifests.rebuild()
           broadcast(scope, {:created, release})
           {:ok, release}
 

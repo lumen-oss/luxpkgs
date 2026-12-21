@@ -3,6 +3,7 @@ defmodule Mix.Tasks.Luxpkgs.BackfillReleaseMetadata do
 
   import Ecto.Query
 
+  alias Luxpkgs.Manifests
   alias Luxpkgs.Packages.DependencyGraph
   alias Luxpkgs.Packages.Release
   alias Luxpkgs.Repo
@@ -43,6 +44,7 @@ defmodule Mix.Tasks.Luxpkgs.BackfillReleaseMetadata do
 
     if not dry_run and stats.updated > 0 do
       DependencyGraph.invalidate()
+      Manifests.rebuild()
     end
 
     print_summary(stats, dry_run)

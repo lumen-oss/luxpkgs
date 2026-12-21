@@ -39,7 +39,18 @@ defmodule Luxpkgs.Application do
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Luxpkgs.Supervisor]
-    Supervisor.start_link(children, opts)
+
+    case Supervisor.start_link(children, opts) do
+      {:ok, _pid} = result ->
+        if Application.get_env(:luxpkgs, :warm_manifests_on_boot, true) do
+          Task.start(fn -> Luxpkgs.Manifests.rebuild() end)
+        end
+
+        result
+
+      error ->
+        error
+    end
   end
 
   # The atproto client is optional so environments without a client key still boot.
