@@ -20,9 +20,7 @@ defmodule LuxpkgsWeb.ManifestController do
   }
 
   def show(conn, _params) do
-    filename = conn.assigns.filename
-
-    case Manifests.get(filename) do
+    case Manifests.get(conn.assigns.channel, conn.assigns.filename) do
       {:ok, entry} ->
         last_modified = http_date(entry.last_modified)
 

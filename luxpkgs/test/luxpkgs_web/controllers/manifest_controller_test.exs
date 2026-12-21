@@ -95,6 +95,62 @@ defmodule LuxpkgsWeb.ManifestControllerTest do
       assert get(conn, "/manifest-5.6.json").status == 404
       assert get(conn, "/manifest-5.4.txt").status == 404
     end
+
+    test "serves dev manifests under /dev", %{conn: conn} do
+      scope = user_scope_fixture()
+      package = package_fixture(scope, %{name: "dev-manifest-pkg"})
+      release_fixture(scope, package, version: "1.0.0-1")
+      release_fixture(scope, package, version: "scm-1")
+
+      for filename <- manifest_filenames() do
+        response = get(conn, "/dev/#{filename}")
+        assert response.status == 200
+        assert get_resp_header(response, "content-type") == [expected_content_type(filename)]
+        assert [_last_modified] = get_resp_header(response, "last-modified")
+
+        case Path.extname(filename) do
+          ".json" ->
+            assert %{"repository" => %{"dev-manifest-pkg" => versions}} =
+                     Jason.decode!(response.resp_body)
+
+            assert Map.keys(versions) == ["scm-1"]
+
+          ".zip" ->
+            assert {:ok, [{entry, _body}]} = :zip.unzip(response.resp_body, [:memory])
+            assert to_string(entry) == Path.rootname(filename)
+
+          _ ->
+            assert response.resp_body =~ ~s(["dev-manifest-pkg"])
+            refute response.resp_body =~ ~s(["1.0.0-1"])
+            assert response.resp_body =~ ~s(arch = "rockspec")
+        end
+      end
+    end
+
+    test "supports HEAD and conditional requests for dev manifests", %{conn: conn} do
+      scope = user_scope_fixture()
+      package = package_fixture(scope, %{name: "dev-head-pkg"})
+      release_fixture(scope, package, version: "scm-1")
+
+      response = get(conn, "/dev/manifest.json")
+      assert response.status == 200
+      assert [last_modified] = get_resp_header(response, "last-modified")
+
+      head_response = head(conn, "/dev/manifest.json")
+      assert head_response.status == 200
+      assert get_resp_header(head_response, "content-type") == ["application/json; charset=utf-8"]
+      assert get_resp_header(head_response, "last-modified") == [last_modified]
+      assert head_response.resp_body == ""
+
+      not_modified =
+        conn
+        |> put_req_header("if-modified-since", last_modified)
+        |> get("/dev/manifest.json")
+
+      assert not_modified.status == 304
+      assert get_resp_header(not_modified, "last-modified") == [last_modified]
+      assert not_modified.resp_body == ""
+    end
   end
 
   describe "rockspec files" do
@@ -119,10 +175,12 @@ defmodule LuxpkgsWeb.ManifestControllerTest do
       release =
         release_fixture(scope, package, version: "scm-1", rockspec: content)
 
-      response = get(conn, "/#{release.rockspec_path}")
+      for path <- ["/#{release.rockspec_path}", "/dev/#{release.rockspec_path}"] do
+        response = get(conn, path)
 
-      assert response.status == 200
-      assert response.resp_body == content
+        assert response.status == 200
+        assert response.resp_body == content
+      end
     end
 
     test "returns 404 for hidden packages and unknown rockspecs", %{conn: conn} do
@@ -135,6 +193,7 @@ defmodule LuxpkgsWeb.ManifestControllerTest do
       |> Repo.update!()
 
       assert get(conn, "/#{release.rockspec_path}").status == 404
+      assert get(conn, "/dev/#{release.rockspec_path}").status == 404
       assert get(conn, "/missing-1.0.0-1.rockspec").status == 404
       assert get(conn, "/not-a-rockspec").status == 404
     end

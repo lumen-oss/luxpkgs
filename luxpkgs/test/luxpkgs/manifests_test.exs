@@ -88,6 +88,77 @@ defmodule Luxpkgs.ManifestsTest do
     assert Manifests.get("manifest-6.0.json") == :error
   end
 
+  test "builds dev manifests with only dev versions" do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "channel-pkg"})
+
+    release_fixture(scope, package, version: "1.0.0-1")
+
+    release_fixture(scope, package,
+      version: "scm-1",
+      metadata: %{"lua" => ">= 5.1"}
+    )
+
+    release_fixture(scope, package,
+      version: "dev-2",
+      metadata: %{"dependencies" => ["lua >= 5.4"]}
+    )
+
+    hidden = package_fixture(scope, %{name: "hidden-dev-pkg"})
+    hidden |> Ecto.Changeset.change(status: :hidden) |> Repo.update!()
+    release_fixture(scope, hidden, version: "git-1")
+
+    assert versions(:dev, "manifest.json", "channel-pkg") == ["dev-2", "scm-1"]
+    assert versions(:dev, "manifest-5.1.json", "channel-pkg") == ["scm-1"]
+    assert versions(:dev, "manifest-5.4.json", "channel-pkg") == ["dev-2", "scm-1"]
+    assert versions(:dev, "manifest.json", "hidden-dev-pkg") == []
+    assert versions(:stable, "manifest.json", "channel-pkg") == ["1.0.0-1"]
+
+    dev_lua = fetch!(:dev, "manifest-5.1")
+    assert dev_lua.content_type == "text/x-lua"
+    assert dev_lua.body =~ ~s(["scm-1"])
+    refute dev_lua.body =~ ~s(["dev-2"])
+
+    dev_zip = fetch!(:dev, "manifest-5.1.zip")
+    assert {:ok, [{~c"manifest-5.1", unzipped}]} = :zip.unzip(dev_zip.body, [:memory])
+    assert unzipped == dev_lua.body
+    assert dev_zip.last_modified == dev_lua.last_modified
+    assert Manifests.get(:dev, "manifest-6.0.json") == :error
+  end
+
+  test "tracks Last-Modified separately for stable and dev channels" do
+    scope = user_scope_fixture()
+    stable_package = package_fixture(scope, %{name: "stable-time-pkg"})
+    stable_release = release_fixture(scope, stable_package, version: "1.0.0-1")
+    dev_package = package_fixture(scope, %{name: "dev-time-pkg"})
+    dev_release = release_fixture(scope, dev_package, version: "scm-1")
+
+    stable_time = ~U[2026-01-01 12:00:00Z]
+    dev_time = ~U[2026-01-01 13:00:00Z]
+
+    set_package_updated_at(stable_package.id, stable_time)
+    set_release_updated_at(stable_release.id, stable_time)
+    set_package_updated_at(dev_package.id, dev_time)
+    set_release_updated_at(dev_release.id, dev_time)
+
+    assert fetch!(:stable, "manifest.json").last_modified == stable_time
+    assert fetch!(:dev, "manifest.json").last_modified == dev_time
+
+    dev_changed = ~U[2026-01-01 13:05:00Z]
+    set_release_updated_at(dev_release.id, dev_changed)
+    Manifests.rebuild()
+
+    assert fetch!(:stable, "manifest.json").last_modified == stable_time
+    assert fetch!(:dev, "manifest.json").last_modified == dev_changed
+
+    stable_changed = ~U[2026-01-01 12:05:00Z]
+    set_release_updated_at(stable_release.id, stable_changed)
+    Manifests.rebuild()
+
+    assert fetch!(:stable, "manifest.json").last_modified == stable_changed
+    assert fetch!(:dev, "manifest.json").last_modified == dev_changed
+  end
+
   test "renders empty manifests" do
     json = fetch!("manifest.json")
     assert Jason.decode!(json.body) == %{"commands" => %{}, "modules" => %{}, "repository" => %{}}
@@ -194,13 +265,17 @@ defmodule Luxpkgs.ManifestsTest do
     assert {:ok, %{last_modified: ~U[2026-01-01 12:02:00Z]}} = Manifests.get("manifest.json")
   end
 
-  defp fetch!(filename) do
-    assert {:ok, entry} = Manifests.get(filename)
+  defp fetch!(filename), do: fetch!(:stable, filename)
+
+  defp fetch!(channel, filename) do
+    assert {:ok, entry} = Manifests.get(channel, filename)
     entry
   end
 
-  defp versions(filename, package) do
-    assert {:ok, %{body: body}} = Manifests.get(filename)
+  defp versions(filename, package), do: versions(:stable, filename, package)
+
+  defp versions(channel, filename, package) do
+    assert {:ok, %{body: body}} = Manifests.get(channel, filename)
 
     body
     |> Jason.decode!()
@@ -208,5 +283,13 @@ defmodule Luxpkgs.ManifestsTest do
     |> Map.get(package, %{})
     |> Map.keys()
     |> Enum.sort()
+  end
+
+  defp set_package_updated_at(id, timestamp) do
+    Repo.update_all(from(p in Package, where: p.id == ^id), set: [updated_at: timestamp])
+  end
+
+  defp set_release_updated_at(id, timestamp) do
+    Repo.update_all(from(r in Release, where: r.id == ^id), set: [updated_at: timestamp])
   end
 end

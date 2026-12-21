@@ -2,7 +2,6 @@ defmodule Luxpkgs.Manifests do
   import Ecto.Query
 
   alias Luxpkgs.Packages.DependencyConstraint
-  alias Luxpkgs.Packages.Package
   alias Luxpkgs.Packages.Release
   alias Luxpkgs.Repo
 
@@ -11,34 +10,61 @@ defmodule Luxpkgs.Manifests do
   @dev_version ~r/^(?:scm|cvs|svn|git|dev)-/i
   @dependency_pattern ~r/^([A-Za-z0-9_.-]+)\s*(.*)$/s
 
-  def get(filename) when is_binary(filename) do
+  def get(filename) when is_binary(filename), do: get(:stable, filename)
+
+  def get(channel, filename) when channel in [:stable, :dev] and is_binary(filename) do
     snapshot =
       case :persistent_term.get(@key, nil) do
-        nil -> rebuild()
-        snapshot -> snapshot
+        %{stable: _, dev: _} = snapshot -> snapshot
+        _ -> rebuild()
       end
 
-    Map.fetch(snapshot.entries, filename)
+    snapshot |> Map.fetch!(channel) |> Map.fetch!(:entries) |> Map.fetch(filename)
   end
 
   def rebuild do
-    previous = :persistent_term.get(@key, nil)
-    releases = load_releases() |> Enum.filter(&stable_release?/1)
-    raw_entries = build_raw_entries(releases)
-    last_modified = next_last_modified(latest_update(), raw_entries, previous)
+    previous = :persistent_term.get(@key, %{})
+    releases = load_releases()
+    latest_updates = latest_updates()
 
-    entries =
-      Map.new(raw_entries, fn {filename, entry} ->
-        {filename, Map.put(entry, :last_modified, last_modified)}
+    {stable_releases, dev_releases} =
+      Enum.split_with(releases, fn {_package, version, _metadata} ->
+        stable_version?(version)
       end)
 
-    snapshot = %{entries: entries, last_modified: last_modified}
+    snapshot = %{
+      stable:
+        build_channel(
+          stable_releases,
+          Map.get(latest_updates, :stable),
+          Map.get(previous, :stable)
+        ),
+      dev:
+        build_channel(
+          dev_releases,
+          Map.get(latest_updates, :dev),
+          Map.get(previous, :dev)
+        )
+    }
+
     :persistent_term.put(@key, snapshot)
     snapshot
   end
 
   def reset do
     :persistent_term.erase(@key)
+  end
+
+  defp build_channel(releases, edited_at, previous) do
+    raw_entries = build_raw_entries(releases)
+    last_modified = next_last_modified(edited_at, raw_entries, previous)
+
+    entries =
+      Map.new(raw_entries, fn {filename, entry} ->
+        {filename, Map.put(entry, :last_modified, last_modified)}
+      end)
+
+    %{entries: entries, last_modified: last_modified}
   end
 
   defp load_releases do
@@ -50,17 +76,26 @@ defmodule Luxpkgs.Manifests do
     )
   end
 
-  defp latest_update do
-    package_updated = Repo.one(from p in Package, select: max(p.updated_at))
-    release_updated = Repo.one(from r in Release, select: max(r.updated_at))
+  defp latest_updates do
+    Repo.all(
+      from r in Release,
+        join: p in assoc(r, :package),
+        select: {type(r.version, :string), r.updated_at, p.updated_at}
+    )
+    |> Enum.reduce(%{}, fn {version, release_updated, package_updated}, updates ->
+      channel = if stable_version?(version), do: :stable, else: :dev
 
-    [package_updated, release_updated]
-    |> Enum.reject(&is_nil/1)
-    |> case do
-      [] -> DateTime.utc_now()
-      timestamps -> Enum.reduce(timestamps, &latest/2)
-    end
-    |> DateTime.truncate(:second)
+      updates
+      |> put_latest(channel, release_updated)
+      |> put_latest(channel, package_updated)
+    end)
+  end
+
+  defp put_latest(updates, _channel, nil), do: updates
+
+  defp put_latest(updates, channel, updated_at) do
+    updated_at = DateTime.truncate(updated_at, :second)
+    Map.update(updates, channel, updated_at, &latest(&1, updated_at))
   end
 
   defp latest(left, right) do
@@ -99,7 +134,7 @@ defmodule Luxpkgs.Manifests do
     end)
   end
 
-  defp stable_release?({_package, version, _metadata}) do
+  defp stable_version?(version) do
     not Regex.match?(@dev_version, version)
   end
 
@@ -158,14 +193,16 @@ defmodule Luxpkgs.Manifests do
   defp lua_compatible?(lua_version, constraint),
     do: DependencyConstraint.satisfies?(lua_version, constraint)
 
-  defp next_last_modified(edited_at, _entries, nil), do: edited_at
+  defp next_last_modified(edited_at, _entries, nil) do
+    edited_at || DateTime.utc_now() |> DateTime.truncate(:second)
+  end
 
   defp next_last_modified(edited_at, entries, %{
          entries: previous_entries,
          last_modified: previous
        }) do
     cond do
-      DateTime.compare(edited_at, previous) == :gt ->
+      not is_nil(edited_at) and DateTime.compare(edited_at, previous) == :gt ->
         edited_at
 
       same_content?(entries, previous_entries) ->
