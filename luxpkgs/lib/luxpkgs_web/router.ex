@@ -6,6 +6,15 @@ defmodule LuxpkgsWeb.Router do
 
   @csp "#{if Mix.env() == :dev, do: "http://127.0.0.1:4007"}"
 
+  @manifest_filenames ~w(
+    manifest manifest.json manifest.zip
+    manifest-5.1 manifest-5.1.json manifest-5.1.zip
+    manifest-5.2 manifest-5.2.json manifest-5.2.zip
+    manifest-5.3 manifest-5.3.json manifest-5.3.zip
+    manifest-5.4 manifest-5.4.json manifest-5.4.zip
+    manifest-5.5 manifest-5.5.json manifest-5.5.zip
+  )
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -31,15 +40,15 @@ defmodule LuxpkgsWeb.Router do
   end
 
   scope "/", LuxpkgsWeb do
-    for filename <- ~w(
-         manifest manifest.json manifest.zip
-         manifest-5.1 manifest-5.1.json manifest-5.1.zip
-         manifest-5.2 manifest-5.2.json manifest-5.2.zip
-         manifest-5.3 manifest-5.3.json manifest-5.3.zip
-         manifest-5.4 manifest-5.4.json manifest-5.4.zip
-         manifest-5.5 manifest-5.5.json manifest-5.5.zip
-       ) do
-      get "/#{filename}", ManifestController, :show, assigns: %{filename: filename}
+    for filename <- @manifest_filenames do
+      get "/#{filename}", ManifestController, :show,
+        assigns: %{filename: filename, channel: :stable}
+    end
+  end
+
+  scope "/dev", LuxpkgsWeb do
+    for filename <- @manifest_filenames do
+      get "/#{filename}", ManifestController, :show, assigns: %{filename: filename, channel: :dev}
     end
   end
 
@@ -172,6 +181,10 @@ defmodule LuxpkgsWeb.Router do
       live_dashboard "/dashboard", metrics: LuxpkgsWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
     end
+  end
+
+  scope "/dev", LuxpkgsWeb do
+    get "/:filename", ReleaseController, :rockspec
   end
 
   scope "/", LuxpkgsWeb do
