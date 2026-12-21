@@ -230,6 +230,78 @@ defmodule Luxpkgs.PackagesTest do
     end
   end
 
+  describe "package labels" do
+    import Luxpkgs.AccountsFixtures, only: [user_scope_fixture: 0]
+    import Luxpkgs.PackagesFixtures
+
+    test "stores normalized labels from the latest release" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      release_fixture(scope, package,
+        version: "1.0.0",
+        metadata: %{"labels" => [" Web Framework ", "web_framework", "JSON API"]}
+      )
+
+      assert label_names(package) == ["JSON API", "Web Framework"]
+    end
+
+    test "newer release replaces labels" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      release_fixture(scope, package,
+        version: "1.0.0",
+        metadata: %{"labels" => ["Web Framework"]}
+      )
+
+      release_fixture(scope, package,
+        version: "2.0.0",
+        metadata: %{"labels" => ["Database"]}
+      )
+
+      assert label_names(package) == ["Database"]
+    end
+
+    test "yanking latest release falls back to previous labels and unyanking restores them" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      release_fixture(scope, package,
+        version: "1.0.0",
+        metadata: %{"labels" => ["Web Framework"]}
+      )
+
+      latest =
+        release_fixture(scope, package,
+          version: "2.0.0",
+          metadata: %{"labels" => ["Database"]}
+        )
+
+      assert label_names(package) == ["Database"]
+
+      assert {:ok, yanked} = Packages.yank_release(scope, latest)
+      assert label_names(package) == ["Web Framework"]
+
+      assert {:ok, _unyanked} = Packages.unyank_release(scope, yanked)
+      assert label_names(package) == ["Database"]
+    end
+
+    test "release without labels clears stored labels" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      release_fixture(scope, package,
+        version: "1.0.0",
+        metadata: %{"labels" => ["Web Framework"]}
+      )
+
+      release_fixture(scope, package, version: "2.0.0", metadata: %{})
+
+      assert label_names(package) == []
+    end
+  end
+
   alias Luxpkgs.Repo
 
   defp set_status!(package, status) do
@@ -242,6 +314,14 @@ defmodule Luxpkgs.PackagesTest do
     package
     |> Ecto.Changeset.change(featured_at: datetime)
     |> Repo.update!()
+  end
+
+  defp label_names(package) do
+    package
+    |> Repo.preload(:labels)
+    |> Map.fetch!(:labels)
+    |> Enum.map(& &1.name)
+    |> Enum.sort()
   end
 
   describe "visibility" do

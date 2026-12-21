@@ -13,6 +13,8 @@ defmodule Luxpkgs.Packages do
   alias Luxpkgs.Repo
 
   alias Luxpkgs.Packages.DependencyGraph
+  alias Luxpkgs.Packages.Label
+  alias Luxpkgs.Packages.Labels
   alias Luxpkgs.Packages.Package
   alias Luxpkgs.Accounts.Scope
 
@@ -798,6 +800,99 @@ defmodule Luxpkgs.Packages do
   end
 
   @doc """
+  Replaces a package's stored labels with the labels from its latest non-yanked release.
+  """
+  def sync_package_labels(%Package{id: package_id}), do: sync_package_labels(package_id)
+
+  def sync_package_labels(package_id) when is_integer(package_id) do
+    Repo.transaction(fn ->
+      entries = Labels.normalize(latest_active_release_metadata(package_id))
+      replace_package_labels(package_id, entries)
+    end)
+  end
+
+  defp latest_active_release_metadata(package_id) do
+    releases =
+      Repo.all(
+        from r in Release,
+          where: r.package_id == ^package_id and is_nil(r.yanked_at),
+          select: %{version: type(r.version, :string), metadata: r.metadata}
+      )
+
+    case releases |> Enum.sort(&release_before_or_equal?/2) |> List.last() do
+      nil -> nil
+      release -> label_metadata(release.metadata)
+    end
+  end
+
+  defp release_before_or_equal?(left, right) do
+    case {Version.parse(left.version), Version.parse(right.version)} do
+      {{:ok, left_version}, {:ok, right_version}} ->
+        Version.compare(left_version, right_version) != :gt
+
+      _ ->
+        Luxpkgs.Packages.DependencyConstraint.compare_versions(left.version, right.version) != :gt
+    end
+  end
+
+  defp label_metadata(metadata) when is_map(metadata) do
+    Map.get(metadata, "labels") || Map.get(metadata, :labels)
+  end
+
+  defp label_metadata(_), do: nil
+
+  defp replace_package_labels(package_id, entries) do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    if entries != [] do
+      rows =
+        Enum.map(entries, fn entry ->
+          Map.merge(entry, %{inserted_at: now, updated_at: now})
+        end)
+
+      Repo.insert_all(Label, rows, on_conflict: :nothing, conflict_target: :slug)
+    end
+
+    slugs = Enum.map(entries, & &1.slug)
+
+    labels =
+      if slugs == [] do
+        []
+      else
+        Repo.all(from l in Label, where: l.slug in ^slugs)
+      end
+
+    label_ids_by_slug = Map.new(labels, &{&1.slug, &1.id})
+
+    Repo.delete_all(from pl in "package_labels", where: pl.package_id == ^package_id)
+
+    package_label_rows =
+      entries
+      |> Enum.flat_map(fn entry ->
+        case label_ids_by_slug[entry.slug] do
+          nil ->
+            []
+
+          label_id ->
+            [
+              %{
+                package_id: package_id,
+                label_id: label_id,
+                inserted_at: now,
+                updated_at: now
+              }
+            ]
+        end
+      end)
+
+    if package_label_rows != [] do
+      Repo.insert_all("package_labels", package_label_rows)
+    end
+
+    labels
+  end
+
+  @doc """
   Returns the latest release version as a string, or nil.
   """
   def latest_version(%Package{} = package) do
@@ -901,6 +996,9 @@ defmodule Luxpkgs.Packages do
 
         Multi.new()
         |> Multi.update(:release, Ecto.Changeset.change(release, yanked_at: yanked_at))
+        |> Multi.run(:labels, fn _repo, %{release: release} ->
+          sync_package_labels(release.package_id)
+        end)
         |> Multi.insert(:audit, Audit.changeset(attrs))
         |> Repo.transaction()
         |> case do
@@ -954,6 +1052,9 @@ defmodule Luxpkgs.Packages do
              |> Ecto.build_assoc(:releases)
              |> Release.changeset(%{attrs | "rockspec" => File.read!(Path.expand(rockspec.path))})
            )
+           |> Multi.run(:labels, fn _repo, %{release: release} ->
+             sync_package_labels(release.package_id)
+           end)
            |> Multi.run(:copy_rockspec, fn _repo, %{release: release} ->
              safe_package_name = Path.basename(package_name)
              safe_version = Path.basename(version)

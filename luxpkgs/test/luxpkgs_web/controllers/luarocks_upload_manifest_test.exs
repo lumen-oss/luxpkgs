@@ -59,7 +59,7 @@ defmodule LuxpkgsWeb.LuaRocksUploadManifestTest do
         "/verify" ->
           Req.Test.json(conn, %{
             "message" => "Rockspec is valid",
-            "metadata" => %{"lua" => ">= 5.1"}
+            "metadata" => %{"lua" => ">= 5.1", "labels" => ["Upload Hook"]}
           })
       end
     end)
@@ -91,6 +91,12 @@ defmodule LuxpkgsWeb.LuaRocksUploadManifestTest do
     assert body["is_new"] == true
     assert body["module"]["name"] == "upload-hook-pkg"
     assert body["version"]["version_name"] == "1.0.0-1"
+
+    package =
+      Luxpkgs.Repo.get_by!(Luxpkgs.Packages.Package, name: "upload-hook-pkg")
+      |> Luxpkgs.Repo.preload(:labels)
+
+    assert Enum.map(package.labels, & &1.name) == ["Upload Hook"]
 
     manifest_conn = get(build_conn(), "/manifest.json")
     manifest = json_response(manifest_conn, 200)

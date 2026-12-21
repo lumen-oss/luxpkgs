@@ -28,6 +28,10 @@ defmodule Luxpkgs.Packages.Package do
     belongs_to :user, Luxpkgs.Accounts.User
     has_many :releases, Luxpkgs.Packages.Release
 
+    many_to_many :labels, Luxpkgs.Packages.Label,
+      join_through: "package_labels",
+      on_replace: :delete
+
     timestamps(type: :utc_datetime)
   end
 
