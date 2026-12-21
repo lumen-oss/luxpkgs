@@ -840,6 +840,14 @@ defmodule Luxpkgs.Packages do
     |> Repo.one()
   end
 
+  def get_public_release_by_rockspec_path(rockspec_path) when is_binary(rockspec_path) do
+    Release
+    |> join(:inner, [r], p in Package, on: p.id == r.package_id)
+    |> where([r, p], r.rockspec_path == ^rockspec_path and p.status == :active)
+    |> select([r], %{id: r.id, rockspec_path: r.rockspec_path})
+    |> Repo.one()
+  end
+
   def get_release_by_package_and_version(%Package{} = package, version) do
     Release
     |> where(package_id: ^package.id, version: ^version)
@@ -998,7 +1006,10 @@ defmodule Luxpkgs.Packages do
     {:error, :insufficient_permissions}
   end
 
-  def increment_release_download_count(%Release{id: id}) do
+  def increment_release_download_count(%Release{id: id}),
+    do: increment_release_download_count(id)
+
+  def increment_release_download_count(id) when is_integer(id) do
     Release
     |> where([r], r.id == ^id)
     |> Repo.update_all(inc: [download_count: 1])
