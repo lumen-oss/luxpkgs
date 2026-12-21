@@ -93,13 +93,19 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     release = release_fixture(scope, package)
     release_id = release.id
 
-    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
+    {:ok, lv, html} = live(conn, ~p"/package/#{package.name}?tab=versions")
+    assert html =~ "Yank"
 
-    render_click(lv, "yank_release", %{"id" => to_string(release_id)})
+    lv
+    |> element("button[phx-click='yank_release'][phx-value-id='#{release_id}']")
+    |> render_click()
 
     assert Repo.get!(Luxpkgs.Packages.Release, release_id).yanked_at
+    assert render(lv) =~ "Unyank"
 
-    render_click(lv, "unyank_release", %{"id" => to_string(release_id)})
+    lv
+    |> element("button[phx-click='unyank_release'][phx-value-id='#{release_id}']")
+    |> render_click()
 
     refute Repo.get!(Luxpkgs.Packages.Release, release_id).yanked_at
   end
@@ -118,6 +124,18 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     {:ok, _lv, html} = live(conn, ~p"/package/#{package.name}")
     assert html =~ "v1.0.0"
     refute html =~ "v2.0.0"
+
+    {:ok, versions_lv, _html} = live(conn, ~p"/package/#{package.name}?tab=versions")
+
+    assert has_element?(
+             versions_lv,
+             "a[role='tab'][aria-selected='true'][href='/package/#{package.name}?tab=versions']"
+           )
+
+    assert has_element?(versions_lv, ".is-latest .version-number", "v1.0.0")
+    assert has_element?(versions_lv, ".is-latest .badge", "Latest")
+    assert has_element?(versions_lv, ".is-yanked-row .version-number", "v2.0.0")
+    assert has_element?(versions_lv, ".is-yanked-row .badge", "Yanked")
   end
 
   test "anonymous visitors are prompted to sign in to report", %{conn: conn} do
@@ -477,6 +495,17 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     refute has_element?(lv, "h2", "Versions")
   end
 
+  test "shows an empty versions state when the package has no releases", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=versions")
+
+    assert has_element?(lv, "#panel-versions")
+    assert render(lv) =~ "No releases yet."
+    refute has_element?(lv, ".versions-table")
+  end
+
   test "flashes a confirmation after copying a command", %{conn: conn} do
     scope = user_scope_fixture()
     package = package_fixture(scope)
@@ -500,6 +529,7 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
 
     {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
     assert has_element?(lv, ".package-workspace .workspace-tabbar[role='tablist']")
+    assert has_element?(lv, "a[role='tab'][href='/package/#{package.name}?tab=versions']")
 
     assert has_element?(
              lv,

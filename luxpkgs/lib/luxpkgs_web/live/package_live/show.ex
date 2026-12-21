@@ -197,7 +197,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
     {:noreply, socket}
   end
 
-  defp assign_graph_state(socket, :overview, _version) do
+  defp assign_graph_state(socket, tab, _version) when tab in [:overview, :versions] do
     socket
     |> assign(:graph_payload, nil)
     |> assign(:graph_error, nil)
@@ -239,6 +239,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
 
   defp parse_tab("dependencies"), do: :dependencies
   defp parse_tab("dependents"), do: :dependents
+  defp parse_tab("versions"), do: :versions
   defp parse_tab(_tab), do: :overview
 
   defp normalize_version(version) when is_binary(version) do
