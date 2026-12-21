@@ -4,6 +4,7 @@ defmodule Mix.Tasks.Luxpkgs.BackfillReleaseMetadata do
   import Ecto.Query
 
   alias Luxpkgs.Manifests
+  alias Luxpkgs.Packages
   alias Luxpkgs.Packages.DependencyGraph
   alias Luxpkgs.Packages.Release
   alias Luxpkgs.Repo
@@ -57,17 +58,31 @@ defmodule Mix.Tasks.Luxpkgs.BackfillReleaseMetadata do
       |> maybe_limit(limit)
       |> Repo.all()
 
-    Enum.reduce(
-      releases,
-      %{processed: length(releases), updated: 0, skipped: 0, missing: 0},
-      fn release, stats ->
-        case process_release(release, dry_run) do
-          :updated -> Map.update!(stats, :updated, &(&1 + 1))
-          :skipped -> Map.update!(stats, :skipped, &(&1 + 1))
-          :missing -> Map.update!(stats, :missing, &(&1 + 1))
+    {stats, affected_package_ids} =
+      Enum.reduce(
+        releases,
+        {%{processed: length(releases), updated: 0, skipped: 0, missing: 0}, MapSet.new()},
+        fn release, {stats, affected} ->
+          case process_release(release, dry_run) do
+            {:updated, package_id} ->
+              {Map.update!(stats, :updated, &(&1 + 1)), MapSet.put(affected, package_id)}
+
+            :skipped ->
+              {Map.update!(stats, :skipped, &(&1 + 1)), affected}
+
+            :missing ->
+              {Map.update!(stats, :missing, &(&1 + 1)), affected}
+          end
         end
-      end
-    )
+      )
+
+    if not dry_run do
+      Enum.each(affected_package_ids, fn package_id ->
+        {:ok, _labels} = Packages.sync_package_labels(package_id)
+      end)
+    end
+
+    stats
   end
 
   defp maybe_limit(query, nil), do: query
@@ -85,7 +100,7 @@ defmodule Mix.Tasks.Luxpkgs.BackfillReleaseMetadata do
           |> Repo.update_all(set: [metadata: metadata])
         end
 
-        :updated
+        {:updated, release.package_id}
       end
     else
       {:error, :missing} -> :missing

@@ -187,6 +187,25 @@ defmodule Mix.Tasks.Luxpkgs.BackfillReleaseMetadataTest do
     end
   end
 
+  test "refreshes package labels after backfilling metadata" do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+    metadata = %{"labels" => ["Web Framework"]}
+    stub_parser(fn _rockspec -> {:ok, metadata} end)
+    release_fixture(scope, package, version: "1.0.0-1", rockspec: "valid rockspec")
+
+    assert run_task() =~ "Updated: 1"
+
+    labels =
+      Luxpkgs.Packages.Package
+      |> Repo.get!(package.id)
+      |> Repo.preload(:labels)
+      |> Map.fetch!(:labels)
+      |> Enum.map(& &1.name)
+
+    assert labels == ["Web Framework"]
+  end
+
   defp stub_parser(handler) do
     Req.Test.stub(__MODULE__, fn conn ->
       case handler.(conn.body_params["rockspec"]) do
