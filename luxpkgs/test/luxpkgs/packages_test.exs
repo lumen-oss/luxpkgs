@@ -203,6 +203,63 @@ defmodule Luxpkgs.PackagesTest do
       end
     end
 
+    test "list_related_packages/2 ranks by shared labels, then name" do
+      scope = user_scope_fixture()
+
+      current = package_fixture(scope, %{name: "rel-current"})
+      release_fixture(scope, current, metadata: %{"labels" => ["Web Framework", "Lua", "HTTP"]})
+
+      two_b = package_fixture(scope, %{name: "rel-b"})
+      release_fixture(scope, two_b, metadata: %{"labels" => ["Web Framework", "Lua", "Extra"]})
+
+      two_a = package_fixture(scope, %{name: "rel-a"})
+      release_fixture(scope, two_a, metadata: %{"labels" => ["Web Framework", "Lua"]})
+
+      one = package_fixture(scope, %{name: "rel-c"})
+      release_fixture(scope, one, metadata: %{"labels" => ["HTTP"]})
+
+      none = package_fixture(scope, %{name: "rel-none"})
+      release_fixture(scope, none, metadata: %{"labels" => ["Other"]})
+
+      hidden = package_fixture(scope, %{name: "rel-hidden"})
+      release_fixture(scope, hidden, metadata: %{"labels" => ["Web Framework", "Lua", "HTTP"]})
+      hidden |> Ecto.Changeset.change(status: :hidden) |> Luxpkgs.Repo.update!()
+
+      related = Packages.list_related_packages(current)
+      assert Enum.map(related, & &1.id) == [two_a.id, two_b.id, one.id]
+
+      shared_names =
+        related
+        |> Enum.find(&(&1.id == two_b.id))
+        |> Map.fetch!(:labels)
+        |> Enum.map(& &1.name)
+        |> Enum.sort()
+
+      assert shared_names == ["Lua", "Web Framework"]
+    end
+
+    test "list_related_packages/1 handles no matches and caps results at six" do
+      scope = user_scope_fixture()
+      no_labels = package_fixture(scope, %{name: "rel-nolabel"})
+      assert Packages.list_related_packages(no_labels) == []
+
+      lonely = package_fixture(scope, %{name: "rel-lonely"})
+      release_fixture(scope, lonely, metadata: %{"labels" => ["Solo"]})
+      assert Packages.list_related_packages(lonely) == []
+
+      current = package_fixture(scope, %{name: "rel-top"})
+      release_fixture(scope, current, metadata: %{"labels" => ["Shared"]})
+
+      for i <- 1..7 do
+        package = package_fixture(scope, %{name: "rel-shared-#{i}"})
+        release_fixture(scope, package, metadata: %{"labels" => ["Shared"]})
+      end
+
+      related = Packages.list_related_packages(current)
+      assert length(related) == 6
+      assert Enum.map(related, & &1.name) == Enum.map(1..6, &"rel-shared-#{&1}")
+    end
+
     test "list_packages_paginated/1 filters by author with both sort paths and search" do
       alice = user_scope_fixture()
       bob = user_scope_fixture()

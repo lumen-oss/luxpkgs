@@ -55,6 +55,49 @@ defmodule Luxpkgs.Packages do
   end
 
   @doc """
+  Returns up to six visible packages that share the most labels with a package.
+  """
+  def list_related_packages(%Package{id: package_id}, limit \\ 6)
+      when is_integer(limit) and limit > 0 do
+    label_ids =
+      Repo.all(
+        from pl in "package_labels",
+          where: pl.package_id == ^package_id,
+          select: pl.label_id
+      )
+
+    if label_ids == [] do
+      []
+    else
+      ranked_ids =
+        Package
+        |> visible()
+        |> where([p], p.id != ^package_id)
+        |> join(:inner, [p], pl in "package_labels", on: pl.package_id == p.id)
+        |> where([_p, pl], pl.label_id in ^label_ids)
+        |> group_by([p], [p.id, p.name])
+        |> order_by([p, pl], desc: count(pl.label_id), asc: p.name)
+        |> limit(^limit)
+        |> select([p], p.id)
+        |> Repo.all()
+
+      packages_by_id =
+        Package
+        |> where([p], p.id in ^ranked_ids)
+        |> Repo.all()
+        |> Repo.preload(labels: from(l in Label, where: l.id in ^label_ids))
+        |> Map.new(&{&1.id, &1})
+
+      Enum.flat_map(ranked_ids, fn id ->
+        case packages_by_id[id] do
+          nil -> []
+          package -> [package]
+        end
+      end)
+    end
+  end
+
+  @doc """
   Returns a paginated list of packages using Flop.
 
   Pass `include_hidden: true` to include hidden packages, for example when an

@@ -728,6 +728,83 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     assert has_element?(lv, "#tab-dependencies .tab-count", "2")
   end
 
+  test "renders related packages in a tab with shared labels", %{conn: conn} do
+    scope = user_scope_fixture()
+
+    package = package_fixture(scope, %{name: "rel-show-pkg"})
+    release_fixture(scope, package, metadata: %{"labels" => ["Networking", "Sockets"]})
+
+    related = package_fixture(scope, %{name: "rel-show-lua-http"})
+    release_fixture(scope, related, metadata: %{"labels" => ["Networking", "Sockets", "HTTP"]})
+
+    only_one = package_fixture(scope, %{name: "rel-show-copas"})
+    release_fixture(scope, only_one, metadata: %{"labels" => ["Networking"]})
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=related")
+
+    assert has_element?(lv, "#tab-related[aria-selected='true']")
+    assert has_element?(lv, "#tab-related .tab-count", "2")
+    assert has_element?(lv, "#panel-related", "Related Packages")
+
+    assert has_element?(
+             lv,
+             ~s{#panel-related a[href="/package/#{related.name}"]},
+             related.name
+           )
+
+    assert has_element?(
+             lv,
+             ~s{#panel-related a[href="/package/#{only_one.name}"]},
+             only_one.name
+           )
+
+    assert has_element?(
+             lv,
+             ~s{#panel-related a[href="/package/#{related.name}"] .badge},
+             "Networking"
+           )
+
+    assert has_element?(
+             lv,
+             ~s{#panel-related a[href="/package/#{related.name}"] .badge},
+             "Sockets"
+           )
+
+    refute has_element?(
+             lv,
+             ~s{#panel-related a[href="/package/#{related.name}"] .badge},
+             "HTTP"
+           )
+
+    refute has_element?(
+             lv,
+             ~s{#panel-related a[href="/package/#{only_one.name}"] .badge},
+             "Sockets"
+           )
+  end
+
+  test "hides the related tab when there are no shared labels", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "rel-empty-pkg"})
+    release_fixture(scope, package, metadata: %{"labels" => ["Unique"]})
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
+
+    refute has_element?(lv, "#tab-related")
+    refute has_element?(lv, "#panel-related")
+  end
+
+  test "falls back to overview when opening the related tab without matches", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "rel-fallback-pkg"})
+    release_fixture(scope, package, metadata: %{"labels" => ["Unique"]})
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=related")
+
+    assert has_element?(lv, "#panel-overview")
+    refute has_element?(lv, "#panel-related")
+  end
+
   defp create_graph_release(scope, package, version, runtime \\ [], build \\ []) do
     release_fixture(scope, package,
       version: version,

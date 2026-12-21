@@ -200,7 +200,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
     {:noreply, socket}
   end
 
-  defp assign_graph_state(socket, tab, _version) when tab in [:overview, :versions] do
+  defp assign_graph_state(socket, tab, _version) when tab in [:overview, :versions, :related] do
     socket
     |> assign(:graph_payload, nil)
     |> assign(:graph_error, nil)
@@ -249,20 +249,30 @@ defmodule LuxpkgsWeb.PackageLive.Show do
         {:error, _reason} -> {nil, nil}
       end
 
-    assign(socket, :tab_counts, %{
+    related_packages = Packages.list_related_packages(package)
+    tab = if tab == :related and related_packages == [], do: :overview, else: tab
+
+    socket
+    |> assign(:tab, tab)
+    |> assign(:related_packages, related_packages)
+    |> assign(:tab_counts, %{
       versions: length(releases),
       dependencies: dependencies,
-      dependents: dependents
+      dependents: dependents,
+      related: length(related_packages)
     })
   end
 
   defp assign_tab_counts(socket, _package, _tab, _version) do
-    assign(socket, :tab_counts, %{versions: 0, dependencies: nil, dependents: nil})
+    socket
+    |> assign(:related_packages, [])
+    |> assign(:tab_counts, %{versions: 0, dependencies: nil, dependents: nil, related: 0})
   end
 
   defp parse_tab("dependencies"), do: :dependencies
   defp parse_tab("dependents"), do: :dependents
   defp parse_tab("versions"), do: :versions
+  defp parse_tab("related"), do: :related
   defp parse_tab(_tab), do: :overview
 
   defp normalize_version(version) when is_binary(version) do

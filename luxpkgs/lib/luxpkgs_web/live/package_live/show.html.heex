@@ -99,7 +99,7 @@
                     :for={label <- labels}
                     patch={~p"/packages?search=label:#{label.slug}"}
                     title={label.name}
-                    class="badge badge-soft badge-sm"
+                    class="badge badge-soft badge-sm package-label-link"
                   >
                     {label.display_name}
                   </.link>
@@ -191,7 +191,13 @@
 
       <div class="page-container max-w-6xl py-6 lg:py-8">
         <section class="package-workspace" aria-label="Package details">
-          <div class="workspace-tabbar" role="tablist" aria-label="Package views">
+          <div
+            class="workspace-tabbar"
+            id="workspace-tabbar"
+            phx-hook="ScrollActiveTab"
+            role="tablist"
+            aria-label="Package views"
+          >
             <.link
               patch={
                 LuxpkgsWeb.PackageGraph.tab_path(@package.name, :overview, @selected_version)
@@ -235,6 +241,17 @@
                 <span :if={tab_count != nil} class="tab-count">{tab_count}</span>
               </.link>
             <% end %>
+            <.link
+              :if={@tab_counts.related > 0}
+              patch={LuxpkgsWeb.PackageGraph.tab_path(@package.name, :related, @selected_version)}
+              id="tab-related"
+              class="workspace-tab"
+              role="tab"
+              aria-selected={to_string(@tab == :related)}
+              aria-controls="panel-related"
+            >
+              Related <span class="tab-count">{@tab_counts.related}</span>
+            </.link>
           </div>
           <div
             :if={@tab == :overview}
@@ -356,6 +373,46 @@
                 </section>
               </aside>
             </div>
+          </div>
+          <div
+            :if={@tab == :related}
+            id="panel-related"
+            class="workspace-panel is-active"
+            role="tabpanel"
+            aria-labelledby="tab-related"
+          >
+            <section class="related-packages" aria-labelledby="related-packages-title">
+              <div class="related-packages-head">
+                <h2 class="section-title" id="related-packages-title">Related Packages</h2>
+                <span class="related-count">
+                  <%= if length(@related_packages) == 1 do %>
+                    Showing 1 package with shared labels
+                  <% else %>
+                    Showing {length(@related_packages)} packages with shared labels
+                  <% end %>
+                </span>
+              </div>
+              <div class="related-grid">
+                <%= for package <- @related_packages do %>
+                  <.link navigate={~p"/package/#{package.name}"} class="related-card">
+                    <span class="related-card-top">
+                      <span class="related-name">{package.name}</span>
+                      <.icon
+                        name={:arrow_up_right}
+                        type={:outline}
+                        class="related-arrow"
+                      />
+                    </span>
+                    <p :if={package.summary} class="related-summary">{package.summary}</p>
+                    <span :if={package.labels != []} class="related-labels">
+                      <span :for={label <- package.labels} class="badge badge-soft badge-sm">
+                        {label.name}
+                      </span>
+                    </span>
+                  </.link>
+                <% end %>
+              </div>
+            </section>
           </div>
           <div
             :if={@tab == :versions}

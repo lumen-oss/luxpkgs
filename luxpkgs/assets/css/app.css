@@ -1064,3 +1064,132 @@ html[data-theme="light"] .source-pane .lumis .l-property {
   color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
 }
 
+.related-packages {
+  padding: 2rem 2.25rem 2.2rem;
+}
+
+.related-packages-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.related-packages-head .section-title {
+  margin: 0;
+}
+
+.related-count {
+  color: color-mix(in oklab, var(--color-base-content) 54%, transparent);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.related-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.related-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  min-width: 0;
+  padding: 0.95rem 1rem 0.9rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 88%, transparent);
+  border-radius: var(--radius-box);
+  background: color-mix(in oklab, var(--color-base-100) 62%, var(--color-base-200));
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.related-card:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 55%, var(--color-base-300));
+  background: var(--color-base-200);
+}
+
+.related-card:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.related-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.related-name {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+
+.related-arrow {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+.related-card:hover .related-arrow {
+  color: var(--color-primary);
+  transform: translate(1px, -1px);
+}
+
+.related-summary {
+  margin: 0;
+  color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.related-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+  margin-top: 0.28rem;
+}
+
+.related-labels .badge {
+  min-height: 1.38rem;
+  padding: 0.16rem 0.46rem;
+  font-size: 0.64rem;
+}
+
+@media (max-width: 700px) {
+  .related-packages {
+    padding: 1.25rem;
+  }
+
+  .related-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.package-label-link {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.package-label-link:hover,
+.package-label-link:focus-visible {
+  background-color: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+  border-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+  color: var(--color-primary);
+}
+
+.package-label-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
