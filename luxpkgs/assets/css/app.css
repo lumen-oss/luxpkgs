@@ -771,6 +771,121 @@ html[data-theme="light"] .source-pane .lumis .l-property {
   font-size: 0.76rem;
 }
 
+.versions-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.versions-table th {
+  padding: 0.85rem 0.75rem;
+  border-bottom: 1px solid var(--color-base-300);
+  background: color-mix(in oklab, var(--color-base-200) 42%, transparent);
+  color: color-mix(in oklab, var(--color-base-content) 54%, transparent);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.versions-table td {
+  padding: 1.05rem 0.75rem;
+  border-top: 1px solid var(--color-base-300);
+  color: color-mix(in oklab, var(--color-base-content) 77%, transparent);
+  font-size: 0.86rem;
+  vertical-align: middle;
+}
+
+.versions-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.versions-table th:first-child,
+.versions-table td:first-child {
+  padding-left: 2.1rem;
+}
+
+.versions-table th:last-child,
+.versions-table td:last-child {
+  padding-right: 2.1rem;
+}
+
+.versions-table .numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.versions-table th.actions-heading,
+.versions-table td.actions-cell {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.version-cell {
+  min-width: 12.5rem;
+}
+
+.version-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.version-number {
+  color: var(--color-base-content);
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.is-latest .version-number {
+  color: var(--color-primary);
+}
+
+.version-id .badge {
+  flex: none;
+  vertical-align: middle;
+}
+
+.is-yanked-row .version-number {
+  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+
+.is-yanked-row .released-cell,
+.is-yanked-row .downloads-cell {
+  color: color-mix(in oklab, var(--color-base-content) 52%, transparent);
+}
+
+.released-cell,
+.downloads-cell {
+  color: color-mix(in oklab, var(--color-base-content) 63%, transparent);
+  white-space: nowrap;
+}
+
+.version-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.yank-action {
+  border: 1px solid transparent;
+  color: color-mix(in oklab, var(--color-base-content) 58%, transparent);
+}
+
+.yank-action:hover {
+  border-color: color-mix(in oklab, var(--color-warning) 30%, transparent);
+  color: var(--color-base-content);
+}
+
+.download-action {
+  min-width: 5.5rem;
+}
+
 @media (max-width: 860px) {
   .overview-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -805,6 +920,72 @@ html[data-theme="light"] .source-pane .lumis .l-property {
   .overview-main,
   .overview-rail {
     padding: 1.25rem;
+  }
+
+  .versions-table thead {
+    display: none;
+  }
+
+  .versions-table,
+  .versions-table tbody,
+  .versions-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .versions-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "version actions"
+      "released actions"
+      "downloads actions";
+    gap: 0.16rem 0.75rem;
+    align-items: center;
+    padding: 0.95rem 1.15rem;
+    border-top: 1px solid var(--color-base-300);
+  }
+
+  .versions-table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .versions-table td {
+    padding: 0 !important;
+    border: 0;
+  }
+
+  .version-cell {
+    grid-area: version;
+    min-width: 0;
+  }
+
+  .released-cell {
+    grid-area: released;
+    font-size: 0.76rem;
+  }
+
+  .downloads-cell {
+    grid-area: downloads;
+    font-size: 0.72rem;
+    text-align: left !important;
+  }
+
+  .actions-cell {
+    grid-area: actions;
+    align-self: center;
+  }
+
+  .version-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+  }
+
+  .version-actions .btn {
+    height: 1.85rem;
+    min-height: 0;
+    font-size: 0.72rem;
   }
 }
 

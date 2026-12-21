@@ -199,6 +199,19 @@
             >
               Overview
             </.link>
+
+            <.link
+              patch={
+                LuxpkgsWeb.PackageGraph.tab_path(@package.name, :versions, @selected_version)
+              }
+              id="tab-versions"
+              class="workspace-tab"
+              role="tab"
+              aria-selected={to_string(@tab == :versions)}
+              aria-controls="panel-versions"
+            >
+              Versions
+            </.link>
             <%= for {graph_tab, graph_label} <- [{:dependencies, "Dependencies"}, {:dependents, "Dependents"}] do %>
               <.link
                 patch={
@@ -335,6 +348,90 @@
               </aside>
             </div>
           </div>
+          <div
+            :if={@tab == :versions}
+            id="panel-versions"
+            class="workspace-panel is-active"
+            role="tabpanel"
+            aria-labelledby="tab-versions"
+          >
+            <%= if @package.releases == [] do %>
+              <p class="p-5 text-sm text-base-content/65">
+                No releases yet. This package will appear here once a version is published.
+              </p>
+            <% else %>
+              <% latest = latest_release(@package) %>
+              <table class="versions-table">
+                <caption class="sr-only">Released versions of {@package.name}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Version</th>
+                    <th scope="col">Released</th>
+                    <th scope="col" class="numeric">Downloads</th>
+                    <th scope="col" class="actions-heading">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <%= for release <- Enum.reverse(@package.releases) do %>
+                    <tr class={[
+                      release.yanked_at && "is-yanked-row",
+                      latest && release.id == latest.id && "is-latest"
+                    ]}>
+                      <td class="version-cell">
+                        <div class="version-id">
+                          <span class="version-number">v{to_string(release.version)}</span>
+                          <span :if={release.yanked_at} class="badge badge-warning badge-sm">Yanked</span>
+                          <span
+                            :if={!release.yanked_at && latest && release.id == latest.id}
+                            class="badge badge-primary badge-soft badge-sm"
+                          >Latest</span>
+                        </div>
+                      </td>
+                      <td class="released-cell">{format_date(release.inserted_at)}</td>
+                      <td class="downloads-cell numeric">
+                        {format_count(release.download_count)} downloads
+                      </td>
+                      <td class="actions-cell">
+                        <div class="version-actions">
+                          <%= if @owner do %>
+                            <button
+                              :if={release.yanked_at}
+                              type="button"
+                              phx-click="unyank_release"
+                              phx-value-id={release.id}
+                              class="btn btn-ghost btn-sm yank-action"
+                            >
+                              Unyank
+                            </button>
+                            <button
+                              :if={!release.yanked_at}
+                              type="button"
+                              phx-click="yank_release"
+                              phx-value-id={release.id}
+                              class="btn btn-ghost btn-sm yank-action"
+                            >
+                              Yank
+                            </button>
+                          <% end %>
+                          <.link
+                            :if={@package.status == :active}
+                            href={
+                              ~p"/api/download/#{@package.name}/#{to_string(release.version)}"
+                            }
+                            class="btn btn-soft btn-primary btn-sm download-action"
+                          >
+                            <.icon name={:download} type={:outline} class="w-3 h-3 mr-1" />
+                            Download
+                          </.link>
+                        </div>
+                      </td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            <% end %>
+          </div>
+
           <%= for graph_tab <- [:dependencies, :dependents] do %>
             <div
               :if={@tab == graph_tab}
