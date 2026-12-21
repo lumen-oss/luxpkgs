@@ -54,6 +54,110 @@ defmodule Luxpkgs.Packages.DependencyGraph do
 
   def fetch(_kind, _name, _version), do: {:error, :invalid_package}
 
+  def direct_counts(package, version \\ nil)
+
+  def direct_counts(%Package{name: name}, version) do
+    direct_counts(name, version)
+  end
+
+  def direct_counts(name, version) when is_binary(name) do
+    with {:ok, root_package} <- get_active_package(name),
+         {:ok, root_release, _available_versions} <- select_root_release(root_package, version) do
+      root_id = node_id(root_package.name, to_string(root_release.version))
+
+      {:ok,
+       %{
+         dependencies: direct_dependency_count(root_release, root_id),
+         dependents: direct_dependent_count(root_package, root_release, root_id)
+       }}
+    end
+  end
+
+  def direct_counts(_package, _version), do: {:error, :invalid_package}
+
+  defp direct_dependency_count(root_release, root_id) do
+    dependencies = release_dependencies(root_release)
+
+    names =
+      dependencies
+      |> Enum.map(fn {package_name, _constraint, _kind} -> String.downcase(package_name) end)
+      |> Enum.uniq()
+
+    index =
+      if names == [] do
+        %{}
+      else
+        from(p in Package,
+          where: p.status == :active and fragment("lower(?)", p.name) in ^names,
+          order_by: [asc: p.name, asc: p.id],
+          preload: [:releases]
+        )
+        |> Repo.all()
+        |> package_index()
+      end
+
+    dependencies
+    |> Enum.map(fn {package_name, constraint, _kind} ->
+      case resolve_dependency(package_name, constraint, index) do
+        {:ok, package, release} -> node_id(package.name, to_string(release.version))
+        {:missing, _reason} -> missing_node_id(package_name, constraint)
+      end
+    end)
+    |> Enum.reject(&(&1 == root_id))
+    |> MapSet.new()
+    |> MapSet.size()
+  end
+
+  defp direct_dependent_count(root_package, root_release, root_id) do
+    root_name = String.downcase(root_package.name)
+    root_version = to_string(root_release.version)
+
+    candidate_ids =
+      from(p in Package,
+        join: r in Release,
+        on: r.package_id == p.id,
+        where:
+          p.status == :active and is_nil(r.yanked_at) and
+            fragment(
+              "luxpkgs_dependency_names(?) @> ARRAY[?]::text[]",
+              r.metadata,
+              ^root_name
+            ),
+        distinct: true,
+        select: p.id
+      )
+      |> Repo.all()
+
+    if candidate_ids == [] do
+      0
+    else
+      from(p in Package,
+        where: p.status == :active and p.id in ^candidate_ids,
+        order_by: [asc: p.name, asc: p.id],
+        preload: [:releases]
+      )
+      |> Repo.all()
+      |> Enum.count(fn package ->
+        package.id != root_package.id and
+          depends_on_root?(package, root_id, root_name, root_version)
+      end)
+    end
+  end
+
+  defp depends_on_root?(package, root_id, root_name, root_version) do
+    case active_releases(package) do
+      [release | _] ->
+        node_id(package.name, to_string(release.version)) != root_id and
+          Enum.any?(release_dependencies(release), fn {package_name, constraint, _kind} ->
+            String.downcase(package_name) == root_name and
+              constraint_matches?(root_version, constraint)
+          end)
+
+      [] ->
+        false
+    end
+  end
+
   defp get_active_package(name) do
     case Package
          |> where([p], p.status == :active and p.name == ^name)

@@ -298,6 +298,81 @@ defmodule Luxpkgs.Packages.DependencyGraphTest do
     assert {:ok, 0} = Cachex.size(:package_graph_cache)
   end
 
+  test "returns direct dependency counts including missing and duplicate declarations" do
+    scope = user_scope_fixture()
+    source = create_package(scope, "source")
+    dependency = create_package(scope, "dependency")
+    create_release(scope, dependency, "1.0.0")
+
+    create_release(scope, source, "1.0.0",
+      runtime: [
+        "dependency >= 1.0.0",
+        "dependency >= 1.0.0",
+        "missing-package >= 2.0.0",
+        "lua >= 5.1",
+        "source >= 1.0.0"
+      ],
+      build: ["dependency >= 1.0.0", "other-missing ~> 1.2"]
+    )
+
+    assert {:ok, %{dependencies: 3, dependents: 0}} =
+             DependencyGraph.direct_counts(source)
+  end
+
+  test "returns direct dependent counts using latest active releases and constraints" do
+    scope = user_scope_fixture()
+    base = create_package(scope, "base")
+    create_release(scope, base, "1.0.0")
+    create_release(scope, base, "2.0.0")
+
+    runtime_dependent = create_package(scope, "runtime-dependent")
+    create_release(scope, runtime_dependent, "0.9.0", runtime: ["base >= 9.0.0"])
+
+    create_release(scope, runtime_dependent, "1.0.0",
+      runtime: ["base >= 1.0.0"],
+      build: ["base >= 1.0.0"]
+    )
+
+    build_dependent = create_package(scope, "build-dependent")
+    create_release(scope, build_dependent, "1.0.0", build: ["BASE == 1.0.0"])
+
+    yanked_dependent = create_package(scope, "yanked-dependent")
+
+    create_release(scope, yanked_dependent, "1.0.0",
+      runtime: ["base >= 1.0.0"],
+      yanked_at: DateTime.utc_now() |> DateTime.truncate(:second)
+    )
+
+    incompatible_dependent = create_package(scope, "incompatible-dep")
+    create_release(scope, incompatible_dependent, "1.0.0", runtime: ["base >= 2.0.0"])
+
+    create_release(scope, base, "1.0.1", runtime: ["base >= 1.0.0"])
+
+    assert {:ok, %{dependencies: 0, dependents: 2}} =
+             DependencyGraph.direct_counts(base, "1.0.0")
+
+    assert {:ok, %{dependencies: 0, dependents: 2}} =
+             DependencyGraph.direct_counts("base", "2.0.0")
+  end
+
+  test "returns direct count errors for unavailable packages and versions" do
+    scope = user_scope_fixture()
+    hidden = create_package(scope, "count-yanked")
+    root = create_package(scope, "count-root")
+
+    create_release(scope, hidden, "1.0.0",
+      yanked_at: DateTime.utc_now() |> DateTime.truncate(:second)
+    )
+
+    create_release(scope, root, "1.0.0")
+
+    assert {:error, :not_found} = DependencyGraph.direct_counts("missing")
+    assert {:error, :no_releases} = DependencyGraph.direct_counts(hidden)
+    assert {:error, :no_releases} = DependencyGraph.direct_counts(hidden, "9.9.9")
+    assert {:error, :version_not_found} = DependencyGraph.direct_counts(root, "9.9.9")
+    assert {:error, :invalid_package} = DependencyGraph.direct_counts(123)
+  end
+
   test "returns errors for unavailable root packages and versions" do
     scope = user_scope_fixture()
     yanked_only = create_package(scope, "yanked-only")
