@@ -202,6 +202,84 @@ defmodule Luxpkgs.PackagesTest do
         assert second_meta.total_count == 13
       end
     end
+
+    test "list_packages_paginated/1 filters by author with both sort paths and search" do
+      alice = user_scope_fixture()
+      bob = user_scope_fixture()
+
+      matching =
+        package_fixture(alice, %{
+          name: "author_match",
+          summary: "needle",
+          description: "Plain"
+        })
+
+      plain =
+        package_fixture(alice, %{
+          name: "author_plain",
+          summary: "haystack",
+          description: "Plain"
+        })
+
+      package_fixture(bob, %{name: "other_author_match", summary: "needle", description: "Plain"})
+      author_filter = %{field: :author, op: :==, value: alice.user.username}
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {found, meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [author_filter]
+                 })
+
+        assert Enum.sort(Enum.map(found, & &1.id)) == Enum.sort([matching.id, plain.id])
+        assert meta.total_count == 2
+      end
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {[found], meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [author_filter, %{field: :search, op: :ilike, value: "needle"}]
+                 })
+
+        assert found.id == matching.id
+        assert meta.total_count == 1
+      end
+    end
+
+    test "list_packages_paginated/1 keeps pagination totals with an author filter" do
+      alice = user_scope_fixture()
+      bob = user_scope_fixture()
+
+      for i <- 1..13 do
+        package_fixture(alice, %{name: "author_page_#{i}"})
+      end
+
+      package_fixture(bob, %{name: "other_author_page"})
+      author_filter = %{field: :author, op: :==, value: alice.user.username}
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {first_page, meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [author_filter]
+                 })
+
+        assert length(first_page) == 12
+        assert meta.total_count == 13
+        assert meta.total_pages == 2
+
+        assert {:ok, {second_page, second_meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [author_filter],
+                   page: 2
+                 })
+
+        assert length(second_page) == 1
+        assert second_meta.total_count == 13
+      end
+    end
   end
 
   describe "releases" do

@@ -26,10 +26,10 @@
                     name="search"
                     type="text"
                     aria-label="Search packages"
-                    placeholder="Search packages..."
+                    placeholder="Search packages, author:username"
                     value={@params["search"] || ""}
                     class="input input-bordered w-full bg-base-100 border-base-300 focus:border-primary"
-                    maxlength="30"
+                    maxlength="100"
                     phx-debounce="300"
                   />
                 </div>
@@ -67,12 +67,12 @@
                 <% end %>
               </div>
 
-              <%= if @params["search"] && @params["search"] != "" do %>
+              <%= if @filtered do %>
                 <.link
                   patch={~p"/packages"}
                   class="text-sm text-primary hover:text-primary/80 transition-colors"
                 >
-                  Clear search
+                  Clear filters
                 </.link>
               <% end %>
             </div>
@@ -100,14 +100,14 @@
         <.empty_state
           icon={:folder}
           title={
-            if @params["search"] && @params["search"] != "",
+            if @filtered,
               do: "No packages found",
               else: "No packages available"
           }
         >
-          <%= if @params["search"] && @params["search"] != "" do %>
+          <%= if @filtered do %>
             <p class="text-base-content/70 mb-4">
-              No packages match "{@params["search"]}". {available_package_count(@catalog_count)}
+              No packages match your filters. {available_package_count(@catalog_count)}
             </p>
             <.link navigate={~p"/packages"} class="btn btn-primary">
               View All Packages
