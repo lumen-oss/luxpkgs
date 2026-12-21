@@ -114,6 +114,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
        socket
        |> assign(:package, package)
        |> assign(:metadata, latest_metadata(package))
+       |> assign_tab_counts(package, socket.assigns[:tab], socket.assigns[:version])
        |> put_flash(:info, if(action == :yank, do: "Release yanked.", else: "Release unyanked."))}
     else
       _ ->
@@ -186,6 +187,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
   def handle_params(%{"name" => name} = params, _url, socket) do
     tab = parse_tab(params["tab"])
     version = normalize_version(params["version"])
+    package = socket.assigns[:package]
 
     socket =
       socket
@@ -193,6 +195,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
       |> assign(:tab, tab)
       |> assign(:version, version)
       |> assign_graph_state(tab, version)
+      |> assign_tab_counts(package, tab, version)
 
     {:noreply, socket}
   end
@@ -235,6 +238,26 @@ defmodule LuxpkgsWeb.PackageLive.Show do
         |> assign(:graph_versions, [])
         |> assign(:selected_version, nil)
     end
+  end
+
+  defp assign_tab_counts(socket, %{releases: releases} = package, tab, version) do
+    count_version = if tab in [:dependencies, :dependents], do: version, else: nil
+
+    {dependencies, dependents} =
+      case DependencyGraph.direct_counts(package, count_version) do
+        {:ok, counts} -> {counts.dependencies, counts.dependents}
+        {:error, _reason} -> {nil, nil}
+      end
+
+    assign(socket, :tab_counts, %{
+      versions: length(releases),
+      dependencies: dependencies,
+      dependents: dependents
+    })
+  end
+
+  defp assign_tab_counts(socket, _package, _tab, _version) do
+    assign(socket, :tab_counts, %{versions: 0, dependencies: nil, dependents: nil})
   end
 
   defp parse_tab("dependencies"), do: :dependencies

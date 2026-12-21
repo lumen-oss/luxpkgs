@@ -636,6 +636,80 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     assert render(no_release_lv) =~ "This package has no active releases to graph."
   end
 
+  test "shows counts on package tabs", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+    dependency = package_fixture(scope)
+    dependent = package_fixture(scope)
+    create_graph_release(scope, dependency, "1.0.0")
+    create_graph_release(scope, dependent, "1.0.0", ["#{package.name} >= 1.0.0"])
+    create_graph_release(scope, package, "1.0.0", ["#{dependency.name} >= 1.0.0"])
+
+    release_fixture(scope, package,
+      version: "2.0.0",
+      yanked_at: DateTime.utc_now() |> DateTime.truncate(:second)
+    )
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
+
+    assert has_element?(lv, "#tab-versions .tab-count", "2")
+    assert has_element?(lv, "#tab-dependencies .tab-count", "1")
+    assert has_element?(lv, "#tab-dependents .tab-count", "1")
+  end
+
+  test "tab counts follow the selected graph version", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+    dependency_a = package_fixture(scope)
+    dependency_b = package_fixture(scope)
+    dependent = package_fixture(scope)
+    create_graph_release(scope, dependency_a, "1.0.0")
+    create_graph_release(scope, dependency_b, "1.0.0")
+    create_graph_release(scope, dependent, "1.0.0", ["#{package.name} >= 2.0.0"])
+
+    create_graph_release(scope, package, "1.0.0", [
+      "#{dependency_a.name} >= 1.0.0",
+      "missing-dep >= 1.0.0"
+    ])
+
+    create_graph_release(scope, package, "2.0.0", ["#{dependency_b.name} >= 1.0.0"])
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=dependencies")
+
+    assert has_element?(lv, "#tab-versions .tab-count", "2")
+    assert has_element?(lv, "#tab-dependencies .tab-count", "1")
+    assert has_element?(lv, "#tab-dependents .tab-count", "1")
+
+    lv
+    |> form("#package-graph-controls-dependencies", %{"version" => "1.0.0"})
+    |> render_change()
+
+    assert_patch(lv, ~p"/package/#{package.name}?tab=dependencies&version=1.0.0")
+    assert has_element?(lv, "#tab-dependencies .tab-count", "2")
+    assert has_element?(lv, "#tab-dependents .tab-count", "0")
+  end
+
+  test "tab counts update after yanking the latest release", %{conn: conn} do
+    %{conn: conn, user: user} = register_and_log_in_user(%{conn: conn})
+    scope = user_scope_fixture(user)
+    package = package_fixture(scope)
+    create_graph_release(scope, package, "1.0.0", ["dep >= 1.0"])
+    latest = create_graph_release(scope, package, "2.0.0", ["dep >= 1.0", "other >= 1.0"])
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=versions")
+
+    assert has_element?(lv, "#tab-versions .tab-count", "2")
+    assert has_element?(lv, "#tab-dependencies .tab-count", "2")
+    assert has_element?(lv, "#tab-dependents .tab-count", "0")
+
+    render_click(lv, "yank_release", %{"id" => to_string(latest.id)})
+    assert has_element?(lv, "#tab-versions .tab-count", "2")
+    assert has_element?(lv, "#tab-dependencies .tab-count", "1")
+
+    render_click(lv, "unyank_release", %{"id" => to_string(latest.id)})
+    assert has_element?(lv, "#tab-dependencies .tab-count", "2")
+  end
+
   defp create_graph_release(scope, package, version, runtime \\ [], build \\ []) do
     release_fixture(scope, package,
       version: version,
