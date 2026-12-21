@@ -206,4 +206,64 @@ defmodule LuxpkgsWeb.PageLiveTest do
     assert html =~ "desc_match_pkg"
     refute html =~ "desc_other_pkg"
   end
+
+  test "filters by author qualifier and keeps it through sorting and reset", %{conn: conn} do
+    alice = user_scope_fixture()
+    bob = user_scope_fixture()
+    package_fixture(alice, %{name: "alice_author_pkg"})
+    package_fixture(bob, %{name: "bob_author_pkg"})
+    username = alice.user.username
+
+    {:ok, view, html} = live(conn, ~p"/packages")
+
+    assert html =~ "alice_author_pkg"
+    assert html =~ "bob_author_pkg"
+    refute has_element?(view, "select[name='author']")
+
+    render_change(view, "update_filter", %{
+      "search" => "author:#{username}",
+      "sort" => "recent"
+    })
+
+    assert_patch(view, "/packages?search=author%3A#{username}&sort=recent")
+
+    html = render(view)
+    assert html =~ "alice_author_pkg"
+    refute html =~ "bob_author_pkg"
+
+    render_change(view, "update_filter", %{
+      "search" => "alice author:#{username}",
+      "sort" => "downloads"
+    })
+
+    assert_patch(
+      view,
+      "/packages?search=alice+author%3A#{username}&sort=downloads"
+    )
+
+    html = render(view)
+    assert html =~ "alice_author_pkg"
+    refute html =~ "bob_author_pkg"
+
+    view
+    |> element("a[href='/packages']", "Clear filters")
+    |> render_click()
+
+    assert_patch(view, ~p"/packages")
+
+    html = render(view)
+    assert html =~ "alice_author_pkg"
+    assert html =~ "bob_author_pkg"
+  end
+
+  test "keeps an empty author qualifier in the search text", %{conn: conn} do
+    scope = user_scope_fixture()
+    package_fixture(scope, %{name: "literal_author_colon", description: "mentions author: here"})
+    package_fixture(scope, %{name: "other_pkg"})
+
+    {:ok, _view, html} = live(conn, "/packages?search=author%3A")
+
+    assert html =~ "literal_author_colon"
+    refute html =~ "other_pkg"
+  end
 end

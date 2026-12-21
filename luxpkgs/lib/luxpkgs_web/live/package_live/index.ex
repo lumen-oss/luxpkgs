@@ -38,7 +38,13 @@ defmodule LuxpkgsWeb.PackageLive.Index do
     |> assign(:packages, packages)
     |> assign(:meta, meta)
     |> assign(:params, params)
+    |> assign(:filtered, filtered?(params))
     |> assign(:catalog_count, catalog_count)
+  end
+
+  defp filtered?(params) do
+    value = params["search"]
+    is_binary(value) and value != ""
   end
 
   defp available_package_count(0), do: "No packages have been published yet."
@@ -49,16 +55,11 @@ defmodule LuxpkgsWeb.PackageLive.Index do
   defp convert_to_flop_params(params) do
     flop_params = %{}
 
-    # Handle search
+    # Handle filters
     flop_params =
-      case params["search"] do
-        search when is_binary(search) and search != "" ->
-          Map.put(flop_params, :filters, [
-            %{field: :search, op: :ilike, value: search}
-          ])
-
-        _ ->
-          flop_params
+      case build_filters(params) do
+        [] -> flop_params
+        filters -> Map.put(flop_params, :filters, filters)
       end
 
     # Handle sorting
@@ -90,4 +91,39 @@ defmodule LuxpkgsWeb.PackageLive.Index do
 
     flop_params
   end
+
+  defp build_filters(params) do
+    %{search: search, author: author} = parse_search_query(params["search"])
+
+    search_filters =
+      if search != "", do: [%{field: :search, op: :ilike, value: search}], else: []
+
+    author_filters =
+      if author, do: [%{field: :author, op: :==, value: author}], else: []
+
+    search_filters ++ author_filters
+  end
+
+  defp parse_search_query(search) when is_binary(search) do
+    {terms, author} =
+      search
+      |> String.split(~r/\s+/u, trim: true)
+      |> Enum.reduce({[], nil}, fn token, {terms, author} ->
+        case String.split(token, ":", parts: 2) do
+          [key, value] when value != "" ->
+            if String.downcase(key) == "author" do
+              {terms, value}
+            else
+              {[token | terms], author}
+            end
+
+          _ ->
+            {[token | terms], author}
+        end
+      end)
+
+    %{search: terms |> Enum.reverse() |> Enum.join(" "), author: author}
+  end
+
+  defp parse_search_query(_search), do: %{search: "", author: nil}
 end

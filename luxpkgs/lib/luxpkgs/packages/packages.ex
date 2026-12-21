@@ -62,6 +62,8 @@ defmodule Luxpkgs.Packages do
   """
   def list_packages_paginated(flop_params \\ %{}, opts \\ []) do
     query = if Keyword.get(opts, :include_hidden, false), do: Package, else: visible()
+    {author, flop_params} = pop_author_filter(flop_params)
+    query = filter_by_author(query, author)
 
     if Map.get(flop_params, :order_by) == [:downloads] do
       list_packages_by_downloads(query, flop_params)
@@ -107,6 +109,35 @@ defmodule Luxpkgs.Packages do
       error ->
         error
     end
+  end
+
+  defp pop_author_filter(flop_params) do
+    filters = Map.get(flop_params, :filters) || []
+
+    {author_filters, remaining_filters} =
+      Enum.split_with(filters, &(Map.get(&1, :field) == :author))
+
+    author =
+      case author_filters do
+        [filter | _] -> Map.get(filter, :value)
+        [] -> nil
+      end
+
+    flop_params =
+      cond do
+        author_filters == [] -> flop_params
+        remaining_filters == [] -> Map.delete(flop_params, :filters)
+        true -> Map.put(flop_params, :filters, remaining_filters)
+      end
+
+    {author, flop_params}
+  end
+
+  defp filter_by_author(query, nil), do: query
+
+  defp filter_by_author(query, author) when is_binary(author) do
+    user_ids = from u in User, where: u.username == ^author, select: u.id
+    where(query, [p], p.user_id in subquery(user_ids))
   end
 
   defp apply_download_filters(query, filters) do

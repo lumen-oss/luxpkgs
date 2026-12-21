@@ -591,7 +591,7 @@ defmodule LuxpkgsWeb.CoreComponents do
 
   def pagination(assigns) do
     ~H"""
-    <div class="flex justify-center pt-8 border-t border-base-300">
+    <div class="flex justify-center pt-8 mt-8 border-t border-base-300">
       <div class="flop-pagination">
         <Flop.Phoenix.pagination meta={@meta} path={@path} />
       </div>
