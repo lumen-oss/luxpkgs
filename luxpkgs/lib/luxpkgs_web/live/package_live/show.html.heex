@@ -210,9 +210,12 @@
               aria-selected={to_string(@tab == :versions)}
               aria-controls="panel-versions"
             >
-              Versions
+              Versions <span class="tab-count">{@tab_counts.versions}</span>
             </.link>
-            <%= for {graph_tab, graph_label} <- [{:dependencies, "Dependencies"}, {:dependents, "Dependents"}] do %>
+            <%= for {graph_tab, graph_label, tab_count} <- [
+              {:dependencies, "Dependencies", @tab_counts.dependencies},
+              {:dependents, "Dependents", @tab_counts.dependents}
+            ] do %>
               <.link
                 patch={
                   LuxpkgsWeb.PackageGraph.tab_path(@package.name, graph_tab, @selected_version)
@@ -224,6 +227,7 @@
                 aria-controls={"panel-#{graph_tab}"}
               >
                 {graph_label}
+                <span :if={tab_count != nil} class="tab-count">{tab_count}</span>
               </.link>
             <% end %>
           </div>
