@@ -280,6 +280,96 @@ defmodule Luxpkgs.PackagesTest do
         assert second_meta.total_count == 13
       end
     end
+
+    test "list_packages_paginated/1 filters by label with both sort paths and search" do
+      alice = user_scope_fixture()
+      bob = user_scope_fixture()
+
+      both =
+        package_fixture(alice, %{name: "label_both_pkg", summary: "needle"})
+
+      release_fixture(alice, both, metadata: %{"labels" => ["Web Framework", "Lua"]})
+
+      web_only = package_fixture(bob, %{name: "label_web_pkg", summary: "haystack"})
+
+      release_fixture(bob, web_only, metadata: %{"labels" => ["Web Framework"]})
+
+      lua_only = package_fixture(bob, %{name: "label_lua_pkg", summary: "needle"})
+      release_fixture(bob, lua_only, metadata: %{"labels" => ["Lua"]})
+
+      package_fixture(alice, %{name: "label_none_pkg"})
+
+      web_filter = %{field: :label, op: :==, value: "web-framework"}
+      lua_filter = %{field: :label, op: :==, value: "lua"}
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {found, meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [web_filter]
+                 })
+
+        assert Enum.sort(Enum.map(found, & &1.id)) == Enum.sort([both.id, web_only.id])
+        assert meta.total_count == 2
+
+        assert {:ok, {[only_both], single_meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [web_filter, lua_filter]
+                 })
+
+        assert only_both.id == both.id
+        assert single_meta.total_count == 1
+
+        assert {:ok, {[combined], combined_meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [
+                     web_filter,
+                     %{field: :author, op: :==, value: alice.user.username},
+                     %{field: :search, op: :ilike, value: "needle"}
+                   ]
+                 })
+
+        assert combined.id == both.id
+        assert combined_meta.total_count == 1
+      end
+    end
+
+    test "list_packages_paginated/1 keeps pagination totals with a label filter" do
+      scope = user_scope_fixture()
+
+      for i <- 1..13 do
+        package = package_fixture(scope, %{name: "label_page_#{i}"})
+        release_fixture(scope, package, metadata: %{"labels" => ["Paged", "Other"]})
+      end
+
+      other = package_fixture(scope, %{name: "other_label_page"})
+      release_fixture(scope, other, metadata: %{"labels" => ["Other"]})
+      label_filter = %{field: :label, op: :==, value: "paged"}
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {first_page, meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [label_filter]
+                 })
+
+        assert length(first_page) == 12
+        assert meta.total_count == 13
+        assert meta.total_pages == 2
+
+        assert {:ok, {second_page, second_meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [label_filter],
+                   page: 2
+                 })
+
+        assert length(second_page) == 1
+        assert second_meta.total_count == 13
+      end
+    end
   end
 
   describe "releases" do

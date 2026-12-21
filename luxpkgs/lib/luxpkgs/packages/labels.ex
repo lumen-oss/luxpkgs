@@ -36,7 +36,7 @@ defmodule Luxpkgs.Packages.Labels do
 
   defp valid?(value), do: value != "" and String.length(value) <= @max_label_length
 
-  defp slugify(name) do
+  def slugify(name) when is_binary(name) do
     name
     |> String.downcase()
     |> String.replace(~r/[\s_]+/u, "-")

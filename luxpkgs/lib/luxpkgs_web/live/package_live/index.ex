@@ -1,5 +1,6 @@
 defmodule LuxpkgsWeb.PackageLive.Index do
   alias Luxpkgs.Packages
+  alias Luxpkgs.Packages.Labels
   use LuxpkgsWeb, :live_view
 
   import LuxpkgsWeb.PackageBox
@@ -93,7 +94,7 @@ defmodule LuxpkgsWeb.PackageLive.Index do
   end
 
   defp build_filters(params) do
-    %{search: search, author: author} = parse_search_query(params["search"])
+    %{search: search, author: author, labels: labels} = parse_search_query(params["search"])
 
     search_filters =
       if search != "", do: [%{field: :search, op: :ilike, value: search}], else: []
@@ -101,29 +102,43 @@ defmodule LuxpkgsWeb.PackageLive.Index do
     author_filters =
       if author, do: [%{field: :author, op: :==, value: author}], else: []
 
-    search_filters ++ author_filters
+    label_filters = Enum.map(labels, &%{field: :label, op: :==, value: &1})
+
+    search_filters ++ author_filters ++ label_filters
   end
 
   defp parse_search_query(search) when is_binary(search) do
-    {terms, author} =
+    {terms, author, labels} =
       search
       |> String.split(~r/\s+/u, trim: true)
-      |> Enum.reduce({[], nil}, fn token, {terms, author} ->
+      |> Enum.reduce({[], nil, []}, fn token, {terms, author, labels} ->
         case String.split(token, ":", parts: 2) do
           [key, value] when value != "" ->
-            if String.downcase(key) == "author" do
-              {terms, value}
-            else
-              {[token | terms], author}
+            case String.downcase(key) do
+              "author" ->
+                {terms, value, labels}
+
+              "label" ->
+                case Labels.slugify(value) do
+                  "" -> {[token | terms], author, labels}
+                  slug -> {terms, author, [slug | labels]}
+                end
+
+              _ ->
+                {[token | terms], author, labels}
             end
 
           _ ->
-            {[token | terms], author}
+            {[token | terms], author, labels}
         end
       end)
 
-    %{search: terms |> Enum.reverse() |> Enum.join(" "), author: author}
+    %{
+      search: terms |> Enum.reverse() |> Enum.join(" "),
+      author: author,
+      labels: labels |> Enum.reverse() |> Enum.uniq()
+    }
   end
 
-  defp parse_search_query(_search), do: %{search: "", author: nil}
+  defp parse_search_query(_search), do: %{search: "", author: nil, labels: []}
 end

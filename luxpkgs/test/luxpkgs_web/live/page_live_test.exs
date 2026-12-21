@@ -266,4 +266,84 @@ defmodule LuxpkgsWeb.PageLiveTest do
     assert html =~ "literal_author_colon"
     refute html =~ "other_pkg"
   end
+
+  test "filters by label qualifier and keeps it through sorting and reset", %{conn: conn} do
+    alice = user_scope_fixture()
+    bob = user_scope_fixture()
+    username = alice.user.username
+
+    both = package_fixture(alice, %{name: "label_web_pkg", summary: "needle"})
+    release_fixture(alice, both, metadata: %{"labels" => ["Web Framework", "Lua"]})
+    web_only = package_fixture(bob, %{name: "label_web_only"})
+    release_fixture(bob, web_only, metadata: %{"labels" => ["Web Framework"]})
+    lua_only = package_fixture(bob, %{name: "label_lua_only"})
+    release_fixture(bob, lua_only, metadata: %{"labels" => ["Lua"]})
+
+    {:ok, view, html} = live(conn, ~p"/packages")
+
+    assert html =~ "Search packages, author:username, label:slug"
+    refute has_element?(view, "select[name='label']")
+    refute has_element?(view, "select[name='author']")
+
+    render_change(view, "update_filter", %{
+      "search" => "label:web-framework",
+      "sort" => "recent"
+    })
+
+    assert_patch(view, "/packages?search=label%3Aweb-framework&sort=recent")
+
+    html = render(view)
+    assert html =~ "label_web_pkg"
+    assert html =~ "label_web_only"
+    refute html =~ "label_lua_only"
+
+    render_change(view, "update_filter", %{
+      "search" => "needle author:#{username} label:web-framework label:lua",
+      "sort" => "downloads"
+    })
+
+    assert_patch(
+      view,
+      "/packages?search=needle+author%3A#{username}+label%3Aweb-framework+label%3Alua&sort=downloads"
+    )
+
+    html = render(view)
+    assert html =~ "label_web_pkg"
+    refute html =~ "label_web_only"
+    refute html =~ "label_lua_only"
+
+    view
+    |> element("a[href='/packages']", "Clear filters")
+    |> render_click()
+
+    assert_patch(view, ~p"/packages")
+
+    html = render(view)
+    assert html =~ "label_web_pkg"
+    assert html =~ "label_web_only"
+    assert html =~ "label_lua_only"
+  end
+
+  test "normalizes label qualifier values", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "label_norm_pkg"})
+    release_fixture(scope, package, metadata: %{"labels" => ["Web Framework"]})
+    package_fixture(scope, %{name: "label_plain_pkg"})
+
+    {:ok, _view, html} = live(conn, "/packages?search=label%3AWeb_Framework")
+
+    assert html =~ "label_norm_pkg"
+    refute html =~ "label_plain_pkg"
+  end
+
+  test "keeps an empty label qualifier in the search text", %{conn: conn} do
+    scope = user_scope_fixture()
+    package_fixture(scope, %{name: "literal_label_colon", description: "mentions label: here"})
+    package_fixture(scope, %{name: "label_other_pkg"})
+
+    {:ok, _view, html} = live(conn, "/packages?search=label%3A")
+
+    assert html =~ "literal_label_colon"
+    refute html =~ "label_other_pkg"
+  end
 end
