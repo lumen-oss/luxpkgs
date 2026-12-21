@@ -366,21 +366,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
     |> Enum.take(@max_labels)
   end
 
-  @max_dependencies 20
   @max_external_dependencies 10
-
-  defp runtime_dependencies(metadata) do
-    dependencies =
-      metadata
-      |> Map.get("dependencies", [])
-      |> List.wrap()
-      |> Enum.map(&bounded_string(&1, @max_dependency_length))
-      |> Enum.reject(&is_nil/1)
-      |> Enum.reject(&String.starts_with?(&1, "lua "))
-      |> Enum.uniq()
-
-    {Enum.take(dependencies, @max_dependencies), max(length(dependencies) - @max_dependencies, 0)}
-  end
 
   defp external_dependencies(metadata) do
     metadata
