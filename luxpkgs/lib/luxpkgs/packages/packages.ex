@@ -116,7 +116,12 @@ defmodule Luxpkgs.Packages do
 
       %Flop.Filter{field: :search, op: :ilike, value: value}, query ->
         pattern = "%#{value}%"
-        where(query, [p], ilike(p.name, ^pattern) or ilike(p.summary, ^pattern))
+
+        where(
+          query,
+          [p],
+          ilike(p.name, ^pattern) or ilike(p.summary, ^pattern) or ilike(p.description, ^pattern)
+        )
 
       _filter, query ->
         query
