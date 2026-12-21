@@ -140,6 +140,68 @@ defmodule Luxpkgs.PackagesTest do
       assert meta.page_size == 12
       assert meta.total_pages == 1
     end
+
+    test "list_packages_paginated/1 searches descriptions with default and download sorting" do
+      scope = user_scope_fixture()
+
+      match =
+        package_fixture(scope, %{
+          name: "described_pkg",
+          summary: "Plain",
+          description: "Has zanzibarterm inside"
+        })
+
+      package_fixture(scope, %{
+        name: "plain_pkg",
+        summary: "Plain",
+        description: "Nothing special"
+      })
+
+      filters = [%{field: :search, op: :ilike, value: "zanzibarterm"}]
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {[package], meta}} =
+                 Packages.list_packages_paginated(%{order_by: order_by, filters: filters})
+
+        assert package.id == match.id
+        assert meta.total_count == 1
+      end
+    end
+
+    test "list_packages_paginated/1 keeps pagination totals for description searches" do
+      scope = user_scope_fixture()
+
+      for i <- 1..13 do
+        package_fixture(scope, %{
+          name: "desc_page_#{i}",
+          summary: "Plain",
+          description: "Contains paginationterm in the description"
+        })
+      end
+
+      package_fixture(scope, %{name: "desc_page_other", summary: "Plain", description: "No match"})
+
+      filters = [%{field: :search, op: :ilike, value: "paginationterm"}]
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {first_page, meta}} =
+                 Packages.list_packages_paginated(%{order_by: order_by, filters: filters})
+
+        assert length(first_page) == 12
+        assert meta.total_count == 13
+        assert meta.total_pages == 2
+
+        assert {:ok, {second_page, second_meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: filters,
+                   page: 2
+                 })
+
+        assert length(second_page) == 1
+        assert second_meta.total_count == 13
+      end
+    end
   end
 
   describe "releases" do

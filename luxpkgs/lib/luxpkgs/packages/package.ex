@@ -14,7 +14,7 @@ defmodule Luxpkgs.Packages.Package do
     default_limit: 12,
     max_limit: 50,
     adapter_opts: [
-      compound_fields: [search: [:name, :summary]]
+      compound_fields: [search: [:name, :summary, :description]]
     ]
   ]
 

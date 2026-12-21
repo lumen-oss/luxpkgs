@@ -180,4 +180,30 @@ defmodule LuxpkgsWeb.PageLiveTest do
 
     assert_patch(view, ~p"/packages?search=busted&sort=downloads")
   end
+
+  test "searches package descriptions with default and download sorting", %{conn: conn} do
+    scope = user_scope_fixture()
+
+    package_fixture(scope, %{
+      name: "desc_match_pkg",
+      summary: "Plain summary",
+      description: "Find this uniquedescriptionword in the description"
+    })
+
+    package_fixture(scope, %{
+      name: "desc_other_pkg",
+      summary: "Plain summary",
+      description: "Does not contain the term"
+    })
+
+    {:ok, _view, html} = live(conn, ~p"/packages?search=uniquedescriptionword")
+    assert html =~ "desc_match_pkg"
+    refute html =~ "desc_other_pkg"
+
+    {:ok, _view, html} =
+      live(conn, ~p"/packages?search=uniquedescriptionword&sort=downloads")
+
+    assert html =~ "desc_match_pkg"
+    refute html =~ "desc_other_pkg"
+  end
 end
