@@ -525,13 +525,287 @@ html[data-theme="light"] .source-pane .lumis .l-property {
   user-select: none;
 }
 
-.tabs.tabs-lift > .tab-content {
+.package-workspace {
   overflow: hidden;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
 }
 
-.tabs.tabs-lift > .tab-content > [data-graph-panel] {
-  border: 0;
-  border-radius: 0;
+.workspace-tabbar {
+  display: flex;
+  align-items: stretch;
+  gap: 0.15rem;
+  overflow-x: auto;
+  padding-inline: 1rem;
+  border-bottom: 1px solid var(--color-base-300);
+  scrollbar-width: none;
+}
+
+.workspace-tabbar::-webkit-scrollbar {
+  display: none;
+}
+
+.workspace-tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  margin-bottom: -1px;
+  padding: 0 0.85rem;
+  border-bottom: 2px solid transparent;
+  color: color-mix(in oklab, var(--color-base-content) 56%, transparent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.workspace-tab:hover {
+  color: var(--color-base-content);
+}
+
+.workspace-tab:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -3px;
+  border-radius: 0.2rem;
+}
+
+.workspace-tab[aria-selected="true"] {
+  color: var(--color-base-content);
+  border-bottom-color: var(--color-primary);
+}
+
+.workspace-tab .tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.2rem;
+  height: 1.08rem;
+  margin-left: 0.05rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  color: color-mix(in oklab, var(--color-base-content) 58%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 1;
+}
+
+.workspace-tab[aria-selected="true"] .tab-count {
+  background: color-mix(in oklab, var(--color-primary) 13%, transparent);
+  color: var(--color-primary);
+}
+
+.workspace-panel {
+  display: none;
+}
+
+.workspace-panel.is-active {
+  display: block;
+}
+
+.overview-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18.5rem;
+}
+
+.overview-main {
+  min-width: 0;
+  padding: 2rem 2.25rem 2.2rem;
+}
+
+.overview-rail {
+  min-width: 0;
+  padding: 1.85rem 2rem 2.2rem;
+  border-left: 1px solid var(--color-base-300);
+}
+
+.section-title {
+  margin-bottom: 1.1rem;
+  color: var(--color-base-content);
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.prose-copy {
+  display: grid;
+  gap: 0.95rem;
+  max-width: 68ch;
+  color: color-mix(in oklab, var(--color-base-content) 79%, transparent);
+  font-size: 0.94rem;
+  line-height: 1.72;
+}
+
+.prose-copy p {
+  margin: 0;
+}
+
+.prose-copy strong {
+  color: var(--color-base-content);
+  font-weight: 700;
+}
+
+.prose-copy a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.prose-copy a:hover {
+  color: currentColor;
+}
+
+.prose-copy code {
+  padding: 0.1rem 0.32rem;
+  border-radius: 0.25rem;
+  background: var(--color-base-200);
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+
+.rail-title {
+  margin-bottom: 0.7rem;
+  color: var(--color-base-content);
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.details-list {
+  margin: 0;
+}
+
+.detail-row {
+  display: grid;
+  grid-template-columns: 8.4rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.56rem 0;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-base-300) 65%, transparent);
+}
+
+.detail-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.detail-row dt {
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  font-size: 0.8rem;
+}
+
+.detail-row dd {
+  margin: 0;
+  color: color-mix(in oklab, var(--color-base-content) 91%, transparent);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: right;
+}
+
+.detail-row dd.mono {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+.rail-section {
+  margin-top: 1.75rem;
+  padding-top: 1.65rem;
+  border-top: 1px solid var(--color-base-300);
+}
+
+.maintainer-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.maintainer-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.65rem;
+  height: 2.65rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 22%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+  color: var(--color-primary);
+}
+
+.maintainer-name {
+  color: var(--color-base-content);
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 600;
+  line-height: 1.25;
+  transition: color 140ms ease;
+}
+
+.maintainer-link:hover .maintainer-name {
+  color: var(--color-primary);
+}
+
+.maintainer-role {
+  margin-top: 0.16rem;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  font-size: 0.77rem;
+}
+
+.member-since {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 65%, transparent);
+  color: color-mix(in oklab, var(--color-base-content) 57%, transparent);
+  font-size: 0.76rem;
+}
+
+@media (max-width: 860px) {
+  .overview-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overview-rail {
+    border-top: 1px solid var(--color-base-300);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .workspace-tabbar {
+    gap: 0;
+    padding-inline: 0.3rem;
+  }
+
+  .workspace-tab {
+    gap: 0.22rem;
+    padding: 0 0.34rem;
+    font-size: 0.72rem;
+  }
+
+  .workspace-tab .tab-count {
+    min-width: 0.95rem;
+    height: 0.9rem;
+    margin-left: 0;
+    padding: 0 0.18rem;
+    font-size: 0.52rem;
+  }
+
+  .overview-main,
+  .overview-rail {
+    padding: 1.25rem;
+  }
 }
 
 .legend-dot {

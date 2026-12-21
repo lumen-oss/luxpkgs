@@ -48,7 +48,7 @@ defmodule LuxpkgsWeb.PackageGraph do
       id={"package-graph-#{@tab}"}
       data-graph-panel
       data-kind={@tab}
-      class="overflow-hidden rounded-box border border-base-300 bg-base-100"
+      class="overflow-hidden bg-base-100"
     >
       <div class="flex flex-col gap-2.5 border-b border-base-300 p-3 sm:flex-row sm:items-center">
         <label class="input input-sm input-bordered flex flex-1 items-center gap-2 bg-base-100">
