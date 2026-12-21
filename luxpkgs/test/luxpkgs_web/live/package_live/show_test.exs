@@ -273,7 +273,7 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
         "labels" => [
           "testing",
           "lua",
-          "a-very-long-label-that-should-be-truncated",
+          "a-very-long-label-that-should-be",
           "testing",
           "",
           42
@@ -295,9 +295,23 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
              "Issues"
            )
 
-    assert has_element?(lv, "#package-links span.badge.badge-soft", "testing")
-    assert has_element?(lv, "#package-links span.badge.badge-soft", "lua")
-    assert has_element?(lv, "#package-links span.badge.badge-soft", "a-very-long-label-tha...")
+    assert has_element?(
+             lv,
+             ~s{#package-links a.badge.badge-soft[href="/packages?search=label:testing"][title="testing"]},
+             "testing"
+           )
+
+    assert has_element?(
+             lv,
+             ~s{#package-links a.badge.badge-soft[href="/packages?search=label:lua"][title="lua"]},
+             "lua"
+           )
+
+    assert has_element?(
+             lv,
+             ~s{#package-links a.badge.badge-soft[href="/packages?search=label:a-very-long-label-that-should-be"][title="a-very-long-label-that-should-be"]},
+             "a-very-long-label-tha..."
+           )
   end
 
   test "ignores unsafe URLs and caps label chips", %{conn: conn} do
@@ -314,15 +328,19 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
 
     {:ok, lv, html} = live(conn, ~p"/package/#{package.name}")
 
-    refute has_element?(lv, "#package-links a")
+    refute has_element?(lv, "#package-links a[target='_blank']")
     refute html =~ "javascript:alert"
     refute html =~ "data:text/html"
 
     for label <- ~w(one two three four five six) do
-      assert has_element?(lv, "#package-links span.badge.badge-soft", label)
+      assert has_element?(
+               lv,
+               ~s{#package-links a.badge.badge-soft[href="/packages?search=label:#{label}"][title="#{label}"]},
+               label
+             )
     end
 
-    refute has_element?(lv, "#package-links span.badge.badge-soft", "seven")
+    refute has_element?(lv, "#package-links a.badge.badge-soft", "seven")
   end
 
   test "hides the homepage, issues and label row when metadata is empty", %{conn: conn} do

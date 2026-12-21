@@ -64,7 +64,7 @@
               <% homepage = safe_url(@metadata["homepage"]) %>
               <% issues = safe_url(@metadata["issues_url"]) %>
               <% license = bounded_string(@metadata["license"], 80) %>
-              <% labels = labels(@metadata) %>
+              <% labels = labels(@package) %>
 
               <div
                 :if={homepage || issues || labels != []}
@@ -95,9 +95,14 @@
                 ></span>
                 <div :if={labels != []} class="flex flex-wrap items-center gap-2">
                   <.icon name={:tag} type={:outline} class="w-4 h-4 text-base-content/50" />
-                  <span :for={label <- labels} class="badge badge-soft badge-sm">
-                    {label}
-                  </span>
+                  <.link
+                    :for={label <- labels}
+                    patch={~p"/packages?search=label:#{label.slug}"}
+                    title={label.name}
+                    class="badge badge-soft badge-sm"
+                  >
+                    {label.display_name}
+                  </.link>
                 </div>
               </div>
             </div>

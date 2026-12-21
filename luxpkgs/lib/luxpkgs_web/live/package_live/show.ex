@@ -27,7 +27,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
            socket
            |> assign(:not_found, false)
            |> assign(:owner, owner?)
-           |> assign(:package, Luxpkgs.Repo.preload(package, :user))
+           |> assign(:package, Luxpkgs.Repo.preload(package, [:user, :labels]))
            |> assign(:metadata, latest_metadata(package))
            |> assign(:report_state, report_state(socket, package, owner?))
            |> assign(:install_methods_open, false)
@@ -108,7 +108,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
          true <- release.package_id == package.id,
          {:ok, _release} <- apply_release_action(action, socket, release) do
       # The versions list renders the preloaded releases, so reload the package to show the new state.
-      package = Packages.get_package_any(package.name) |> Luxpkgs.Repo.preload(:user)
+      package = Packages.get_package_any(package.name) |> Luxpkgs.Repo.preload([:user, :labels])
 
       {:noreply,
        socket
@@ -380,13 +380,16 @@ defmodule LuxpkgsWeb.PackageLive.Show do
   @max_labels 6
   @max_label_length 24
 
-  defp labels(metadata) do
-    metadata
-    |> Map.get("labels", [])
-    |> List.wrap()
-    |> Enum.map(&bounded_string(&1, @max_label_length))
-    |> Enum.reject(&is_nil/1)
-    |> Enum.uniq()
+  defp labels(%{labels: labels}) do
+    labels
+    |> Enum.map(fn label ->
+      %{
+        name: label.name,
+        slug: label.slug,
+        display_name: bounded_string(label.name, @max_label_length)
+      }
+    end)
+    |> Enum.reject(&is_nil(&1.display_name))
     |> Enum.take(@max_labels)
   end
 

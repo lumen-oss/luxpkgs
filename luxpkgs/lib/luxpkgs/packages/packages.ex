@@ -62,8 +62,8 @@ defmodule Luxpkgs.Packages do
   """
   def list_packages_paginated(flop_params \\ %{}, opts \\ []) do
     query = if Keyword.get(opts, :include_hidden, false), do: Package, else: visible()
-    {author, flop_params} = pop_author_filter(flop_params)
-    query = filter_by_author(query, author)
+    {author, labels, flop_params} = pop_package_filters(flop_params)
+    query = query |> filter_by_author(author) |> filter_by_labels(labels)
 
     if Map.get(flop_params, :order_by) == [:downloads] do
       list_packages_by_downloads(query, flop_params)
@@ -111,26 +111,32 @@ defmodule Luxpkgs.Packages do
     end
   end
 
-  defp pop_author_filter(flop_params) do
+  defp pop_package_filters(flop_params) do
     filters = Map.get(flop_params, :filters) || []
 
-    {author_filters, remaining_filters} =
-      Enum.split_with(filters, &(Map.get(&1, :field) == :author))
+    {special_filters, remaining_filters} =
+      Enum.split_with(filters, &(Map.get(&1, :field) in [:author, :label]))
 
     author =
-      case author_filters do
-        [filter | _] -> Map.get(filter, :value)
-        [] -> nil
-      end
+      Enum.find_value(special_filters, fn filter ->
+        if Map.get(filter, :field) == :author, do: Map.get(filter, :value)
+      end)
+
+    labels =
+      special_filters
+      |> Enum.filter(&(Map.get(&1, :field) == :label))
+      |> Enum.flat_map(&List.wrap(Map.get(&1, :value)))
+      |> Enum.filter(&is_binary/1)
+      |> Enum.uniq()
 
     flop_params =
       cond do
-        author_filters == [] -> flop_params
+        special_filters == [] -> flop_params
         remaining_filters == [] -> Map.delete(flop_params, :filters)
         true -> Map.put(flop_params, :filters, remaining_filters)
       end
 
-    {author, flop_params}
+    {author, labels, flop_params}
   end
 
   defp filter_by_author(query, nil), do: query
@@ -139,6 +145,23 @@ defmodule Luxpkgs.Packages do
     user_ids = from u in User, where: u.username == ^author, select: u.id
     where(query, [p], p.user_id in subquery(user_ids))
   end
+
+  defp filter_by_labels(query, labels) do
+    Enum.reduce(labels, query, &filter_by_label(&2, &1))
+  end
+
+  defp filter_by_label(query, slug) when is_binary(slug) do
+    package_ids =
+      from pl in "package_labels",
+        join: l in Label,
+        on: l.id == pl.label_id,
+        where: l.slug == ^slug,
+        select: pl.package_id
+
+    where(query, [p], p.id in subquery(package_ids))
+  end
+
+  defp filter_by_label(query, _slug), do: query
 
   defp apply_download_filters(query, filters) do
     Enum.reduce(filters, query, fn
