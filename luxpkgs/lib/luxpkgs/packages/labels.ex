@@ -26,13 +26,27 @@ defmodule Luxpkgs.Packages.Labels do
   defp normalize_label(label) when is_binary(label) do
     name = String.trim(label)
     slug = slugify(name)
+    {kind, remaining} = label_kind(name)
 
-    if valid?(name) and valid?(slug) do
-      %{name: name, slug: slug}
+    if valid?(name) and valid?(slug) and valid_ecosystem_remaining?(kind, remaining) do
+      %{name: name, slug: slug, kind: kind}
     end
   end
 
   defp normalize_label(_), do: nil
+
+  defp label_kind(name) do
+    case Regex.run(~r/^ecosystem:(.*)$/isu, name, capture: :all_but_first) do
+      [remaining] -> {:ecosystem, String.trim(remaining)}
+      nil -> {:generic, name}
+    end
+  end
+
+  defp valid_ecosystem_remaining?(:generic, _remaining), do: true
+
+  defp valid_ecosystem_remaining?(:ecosystem, remaining) do
+    remaining != "" and slugify(remaining) != ""
+  end
 
   defp valid?(value), do: value != "" and String.length(value) <= @max_label_length
 

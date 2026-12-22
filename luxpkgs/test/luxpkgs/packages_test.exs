@@ -530,6 +530,52 @@ defmodule Luxpkgs.PackagesTest do
 
       assert label_names(package) == []
     end
+
+    test "syncs ecosystem label kinds and updates existing labels" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      release_fixture(scope, package,
+        metadata: %{"labels" => ["ecosystem:neorg", "notes", "ecosystem:"]}
+      )
+
+      labels =
+        package
+        |> Luxpkgs.Repo.preload(:labels)
+        |> Map.fetch!(:labels)
+        |> Map.new(&{&1.slug, &1})
+
+      assert %{kind: :ecosystem, name: "ecosystem:neorg"} = labels["ecosystem-neorg"]
+      assert %{kind: :generic, name: "notes"} = labels["notes"]
+      assert map_size(labels) == 2
+
+      Luxpkgs.Repo.update_all(
+        Ecto.Query.from(l in Luxpkgs.Packages.Label, where: l.slug == "ecosystem-neorg"),
+        set: [kind: :generic]
+      )
+
+      {:ok, _labels} = Packages.sync_package_labels(package)
+
+      assert Luxpkgs.Repo.get_by!(Luxpkgs.Packages.Label, slug: "ecosystem-neorg").kind ==
+               :ecosystem
+    end
+
+    test "filters packages by ecosystem label slug" do
+      scope = user_scope_fixture()
+      ecosystem = package_fixture(scope, %{name: "ecosystem_pkg"})
+      generic = package_fixture(scope, %{name: "generic_pkg"})
+
+      release_fixture(scope, ecosystem, metadata: %{"labels" => ["ecosystem:neorg"]})
+      release_fixture(scope, generic, metadata: %{"labels" => ["neorg"]})
+
+      assert {:ok, {packages, meta}} =
+               Packages.list_packages_paginated(%{
+                 filters: [%{field: :label, op: :==, value: "ecosystem-neorg"}]
+               })
+
+      assert Enum.map(packages, & &1.id) == [ecosystem.id]
+      assert meta.total_count == 1
+    end
   end
 
   alias Luxpkgs.Repo

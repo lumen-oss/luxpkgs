@@ -909,7 +909,10 @@ defmodule Luxpkgs.Packages do
           Map.merge(entry, %{inserted_at: now, updated_at: now})
         end)
 
-      Repo.insert_all(Label, rows, on_conflict: :nothing, conflict_target: :slug)
+      Repo.insert_all(Label, rows,
+        on_conflict: {:replace, [:name, :kind, :updated_at]},
+        conflict_target: :slug
+      )
     end
 
     slugs = Enum.map(entries, & &1.slug)
