@@ -663,7 +663,7 @@ defmodule Luxpkgs.PackagesTest do
       assert Enum.map(shared_similar.labels, & &1.name) |> Enum.sort() == ["Notes", "Web"]
     end
 
-    test "related_packages/1 handles empty labels and caps each section at six" do
+    test "related_packages/1 handles empty labels and caps each section at four" do
       scope = user_scope_fixture()
       no_labels = package_fixture(scope, %{name: "rel-no-labels"})
       assert Packages.related_packages(no_labels) == %{ecosystem: [], similar: []}
@@ -680,7 +680,7 @@ defmodule Luxpkgs.PackagesTest do
       assert generic_related.ecosystem == []
 
       assert Enum.map(generic_related.similar, & &1.name) ==
-               Enum.map(1..6, &"rel-generic-#{&1}")
+               Enum.map(1..4, &"rel-generic-#{&1}")
 
       ecosystem_current = package_fixture(scope, %{name: "rel-eco-current"})
       release_fixture(scope, ecosystem_current, metadata: %{"labels" => ["ecosystem:Group"]})
@@ -694,7 +694,7 @@ defmodule Luxpkgs.PackagesTest do
       assert ecosystem_related.similar == []
 
       assert Enum.map(ecosystem_related.ecosystem, & &1.name) ==
-               Enum.map(1..6, &"rel-eco-#{&1}")
+               Enum.map(1..4, &"rel-eco-#{&1}")
     end
   end
 

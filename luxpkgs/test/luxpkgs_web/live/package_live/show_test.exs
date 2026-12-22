@@ -728,6 +728,82 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     assert has_element?(lv, "#tab-dependencies .tab-count", "2")
   end
 
+  test "renders ecosystem and similar related packages with shared labels", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "rel-show-pkg"})
+    release_fixture(scope, package, metadata: %{"labels" => ["ecosystem:neorg", "notes"]})
+
+    ecosystem = package_fixture(scope, %{name: "rel-show-eco"})
+
+    release_fixture(scope, ecosystem, metadata: %{"labels" => ["ecosystem:neorg", "notes"]})
+
+    similar = package_fixture(scope, %{name: "rel-show-sim"})
+    release_fixture(scope, similar, metadata: %{"labels" => ["notes"]})
+
+    unrelated = package_fixture(scope, %{name: "rel-show-other"})
+    release_fixture(scope, unrelated, metadata: %{"labels" => ["other"]})
+
+    {:ok, lv, html} = live(conn, ~p"/package/#{package.name}?tab=related")
+
+    assert html =~ "Related Packages"
+    assert has_element?(lv, "#tab-related[aria-selected='true']")
+    assert has_element?(lv, "#tab-related .tab-count", "2")
+    assert has_element?(lv, "#panel-related")
+
+    assert has_element?(
+             lv,
+             "#panel-related .related-group[aria-labelledby='related-ecosystem-title'] .related-count",
+             "Showing 1 package"
+           )
+
+    assert has_element?(
+             lv,
+             "#panel-related .related-group[aria-labelledby='related-similar-title'] .related-count",
+             "Showing 1 package"
+           )
+
+    ecosystem_card =
+      lv |> element("#panel-related a[href='/package/rel-show-eco']") |> render()
+
+    assert ecosystem_card =~ "ecosystem:neorg"
+    assert ecosystem_card =~ "ecosystem-label"
+    refute ecosystem_card =~ "notes"
+
+    similar_card = lv |> element("#panel-related a[href='/package/rel-show-sim']") |> render()
+    assert similar_card =~ "notes"
+    refute similar_card =~ "ecosystem:neorg"
+    refute similar_card =~ "ecosystem-label"
+
+    refute has_element?(lv, "#panel-related a[href='/package/rel-show-other']")
+
+    labels_html = lv |> element("#package-links") |> render()
+    assert labels_html =~ "ecosystem-label"
+    assert :binary.match(labels_html, "ecosystem:neorg") < :binary.match(labels_html, "notes")
+  end
+
+  test "hides the related tab when there are no matches and falls back to overview", %{
+    conn: conn
+  } do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "solo-related-pkg"})
+    release_fixture(scope, package, metadata: %{"labels" => ["notes"]})
+
+    unlabeled = package_fixture(scope, %{name: "unlabeled-pkg"})
+    release_fixture(scope, unlabeled, metadata: %{})
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
+    refute has_element?(lv, "#tab-related")
+    refute has_element?(lv, "#panel-related")
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=related")
+    assert has_element?(lv, "#panel-overview")
+    refute has_element?(lv, "#panel-related")
+    refute has_element?(lv, "#tab-related")
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{unlabeled.name}")
+    refute has_element?(lv, "#tab-related")
+  end
+
   defp create_graph_release(scope, package, version, runtime \\ [], build \\ []) do
     release_fixture(scope, package,
       version: version,

@@ -79,10 +79,25 @@ const Dialog = {
   },
 };
 
+const ScrollActiveTab = {
+  mounted() {
+    this.scrollActiveTab();
+  },
+  updated() {
+    this.scrollActiveTab();
+  },
+  scrollActiveTab() {
+    const active = this.el.querySelector(".workspace-tab[aria-selected='true']");
+    if (!active || this.el.scrollWidth <= this.el.clientWidth) return;
+    this.el.scrollLeft = Math.max(0, active.offsetLeft - this.el.offsetLeft - 16);
+  },
+};
+
 export default Hooks = {
   Typewriter: Typewriter,
   CharacterCounter: CharacterCounter,
   Dialog: Dialog,
   ReleaseNavigation: ReleaseNavigation,
   PackageGraph: PackageGraph,
+  ScrollActiveTab: ScrollActiveTab,
 }

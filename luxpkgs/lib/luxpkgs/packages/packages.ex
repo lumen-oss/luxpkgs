@@ -54,8 +54,8 @@ defmodule Luxpkgs.Packages do
     |> Repo.aggregate(:count, :id)
   end
 
-  # We show at max 2 columns with 3 rows each. That's a sensible default. Modify later if needed.
-  @max_related_packages 6
+  # We show at max 2 columns with 2 rows each. That's a sensible default. Modify later if needed.
+  @max_related_packages 4
 
   @doc """
   Returns visible active packages related to a package by shared label kind.

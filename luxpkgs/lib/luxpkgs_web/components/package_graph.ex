@@ -255,6 +255,8 @@ defmodule LuxpkgsWeb.PackageGraph do
 
   def tab_path(package_name, :versions, _version), do: ~p"/package/#{package_name}?tab=versions"
 
+  def tab_path(package_name, :related, _version), do: ~p"/package/#{package_name}?tab=related"
+
   def tab_path(package_name, tab, version) when tab in [:dependencies, :dependents] do
     query = [tab: Atom.to_string(tab)]
 
