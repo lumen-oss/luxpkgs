@@ -93,6 +93,39 @@ const ScrollActiveTab = {
   },
 };
 
+const PackagePreview = {
+  mounted() {
+    this.selectInitial();
+    this.bindEvents();
+  },
+  updated() {
+    this.selectInitial();
+  },
+  selectInitial() {
+    const selected = this.el.querySelector(".package-row.is-selected") || this.el.querySelector(".package-row");
+    if (selected) this.selectPackage(selected.dataset.package);
+  },
+  bindEvents() {
+    this.el.addEventListener("mouseover", (event) => {
+      const row = event.target.closest(".package-row[data-package]");
+      if (row) this.selectPackage(row.dataset.package);
+    });
+    this.el.addEventListener("focusin", (event) => {
+      const row = event.target.closest(".package-row[data-package]");
+      if (row) this.selectPackage(row.dataset.package);
+    });
+  },
+  selectPackage(name) {
+    this.el.querySelectorAll(".package-row[data-package]").forEach((row) => {
+      const active = row.dataset.package === name;
+      row.classList.toggle("is-selected", active);
+    });
+    this.el.querySelectorAll(".package-preview[data-package]").forEach((preview) => {
+      preview.hidden = preview.dataset.package !== name;
+    });
+  },
+};
+
 export default Hooks = {
   Typewriter: Typewriter,
   CharacterCounter: CharacterCounter,
@@ -100,4 +133,5 @@ export default Hooks = {
   ReleaseNavigation: ReleaseNavigation,
   PackageGraph: PackageGraph,
   ScrollActiveTab: ScrollActiveTab,
+  PackagePreview: PackagePreview,
 }

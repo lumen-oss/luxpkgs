@@ -142,10 +142,7 @@ defmodule LuxpkgsWeb.PageLiveTest do
     assert high_pos < mid_pos
     assert mid_pos < low_pos
 
-    grid_pos =
-      :binary.match(html, ~s(class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"))
-      |> elem(0)
-
+    grid_pos = :binary.match(html, ~s(class="results-layout")) |> elem(0)
     pagination_pos = :binary.match(html, "flop-pagination") |> elem(0)
     assert grid_pos < pagination_pos
   end

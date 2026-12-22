@@ -3,8 +3,6 @@ defmodule LuxpkgsWeb.PackageLive.Index do
   alias Luxpkgs.Packages.Labels
   use LuxpkgsWeb, :live_view
 
-  import LuxpkgsWeb.PackageBox
-
   def mount(_params, _session, socket) do
     {:ok, socket}
   end
@@ -203,5 +201,76 @@ defmodule LuxpkgsWeb.PackageLive.Index do
         signal_label: signal_label
       }
     end)
+  end
+
+  defp preview_owner(%{user: %{username: username}}) when is_binary(username), do: username
+  defp preview_owner(_package), do: "unknown"
+
+  defp preview_metadata(package) do
+    case Luxpkgs.Packages.latest_release(package) do
+      nil -> %{}
+      release when is_map(release.metadata) -> release.metadata
+      _ -> %{}
+    end
+  end
+
+  defp preview_license(package) do
+    metadata = preview_metadata(package)
+
+    case metadata["license"] || metadata[:license] do
+      value when is_binary(value) and value != "" -> value
+      _ -> "-"
+    end
+  end
+
+  defp preview_lua(package) do
+    metadata = preview_metadata(package)
+
+    case metadata["lua"] || metadata[:lua] do
+      value when is_binary(value) and value != "" ->
+        value
+
+      _ ->
+        dependencies = metadata["dependencies"] || metadata[:dependencies] || []
+
+        Enum.find_value(List.wrap(dependencies), "-", fn
+          dependency when is_binary(dependency) ->
+            case String.trim(dependency) do
+              "lua " <> constraint -> String.trim(constraint)
+              _ -> nil
+            end
+
+          _ ->
+            nil
+        end)
+    end
+  end
+
+  defp preview_version(package) do
+    case Luxpkgs.Packages.latest_release(package) do
+      nil -> "-"
+      release -> to_string(release.version)
+    end
+  end
+
+  defp preview_date(package) do
+    case Luxpkgs.Packages.latest_release_date(package) || package.inserted_at do
+      %DateTime{} = date -> Calendar.strftime(date, "%b %d, %Y")
+      %NaiveDateTime{} = date -> Calendar.strftime(date, "%b %d, %Y")
+      _ -> "-"
+    end
+  end
+
+  defp preview_downloads(package) do
+    package.releases
+    |> List.wrap()
+    |> Enum.map(& &1.download_count)
+    |> Enum.sum()
+  end
+
+  defp preview_labels(package) do
+    package.labels
+    |> List.wrap()
+    |> Enum.sort_by(&(&1.kind != :ecosystem))
   end
 end

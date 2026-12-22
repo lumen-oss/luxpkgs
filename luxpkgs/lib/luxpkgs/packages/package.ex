@@ -11,7 +11,7 @@ defmodule Luxpkgs.Packages.Package do
       order_by: [:inserted_at],
       order_directions: [:desc]
     },
-    default_limit: 12,
+    default_limit: 10,
     max_limit: 50,
     adapter_opts: [
       compound_fields: [search: [:name, :summary, :description]]

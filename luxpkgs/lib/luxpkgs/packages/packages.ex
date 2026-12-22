@@ -129,7 +129,7 @@ defmodule Luxpkgs.Packages do
       list_packages_by_downloads(query, flop_params)
     else
       case query
-           |> preload(:releases)
+           |> preload([:releases, :user, :labels])
            |> Flop.validate_and_run(flop_params, for: Package) do
         {:ok, {packages, meta}} ->
           sorted_packages = Enum.map(packages, &sort_releases/1)
@@ -147,7 +147,7 @@ defmodule Luxpkgs.Packages do
     case Flop.validate_and_run(query, pagination_params, for: Package) do
       {:ok, {_packages, meta}} ->
         page = meta.current_page || 1
-        page_size = meta.page_size || 12
+        page_size = meta.page_size || 10
 
         packages =
           query
@@ -160,7 +160,7 @@ defmodule Luxpkgs.Packages do
           )
           |> limit(^page_size)
           |> offset(^((page - 1) * page_size))
-          |> preload(:releases)
+          |> preload([:releases, :user, :labels])
           |> Repo.all()
           |> Enum.map(&sort_releases/1)
 

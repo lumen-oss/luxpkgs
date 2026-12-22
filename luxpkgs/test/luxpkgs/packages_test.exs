@@ -137,7 +137,7 @@ defmodule Luxpkgs.PackagesTest do
              ]
 
       assert meta.total_count == 3
-      assert meta.page_size == 12
+      assert meta.page_size == 10
       assert meta.total_pages == 1
     end
 
@@ -187,7 +187,7 @@ defmodule Luxpkgs.PackagesTest do
         assert {:ok, {first_page, meta}} =
                  Packages.list_packages_paginated(%{order_by: order_by, filters: filters})
 
-        assert length(first_page) == 12
+        assert length(first_page) == 10
         assert meta.total_count == 13
         assert meta.total_pages == 2
 
@@ -198,7 +198,7 @@ defmodule Luxpkgs.PackagesTest do
                    page: 2
                  })
 
-        assert length(second_page) == 1
+        assert length(second_page) == 3
         assert second_meta.total_count == 13
       end
     end
@@ -265,7 +265,7 @@ defmodule Luxpkgs.PackagesTest do
                    filters: [author_filter]
                  })
 
-        assert length(first_page) == 12
+        assert length(first_page) == 10
         assert meta.total_count == 13
         assert meta.total_pages == 2
 
@@ -276,7 +276,7 @@ defmodule Luxpkgs.PackagesTest do
                    page: 2
                  })
 
-        assert length(second_page) == 1
+        assert length(second_page) == 3
         assert second_meta.total_count == 13
       end
     end
@@ -355,7 +355,7 @@ defmodule Luxpkgs.PackagesTest do
                    filters: [label_filter]
                  })
 
-        assert length(first_page) == 12
+        assert length(first_page) == 10
         assert meta.total_count == 13
         assert meta.total_pages == 2
 
@@ -366,7 +366,7 @@ defmodule Luxpkgs.PackagesTest do
                    page: 2
                  })
 
-        assert length(second_page) == 1
+        assert length(second_page) == 3
         assert second_meta.total_count == 13
       end
     end

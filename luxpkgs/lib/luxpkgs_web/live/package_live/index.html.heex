@@ -1,101 +1,180 @@
 <Layouts.app flash={@flash} current_scope={@current_scope}>
   <div class="min-h-screen bg-base-100">
-    <!-- Header Section -->
-    <div class="bg-base-200 border-b border-base-300">
-      <div class="page-container max-w-6xl py-6 lg:py-8">
-        <div class="flex flex-col gap-4 lg:gap-6">
-          <.page_header
-            title="Browse Packages"
-            subtitle="Discover and explore our collection of Lua packages"
-            back_href={~p"/"}
-            back_label="← Back to home"
-          />
-
-          <!-- Search and Filter Section -->
-          <div class="bg-base-100 border border-base-300 rounded-box p-4 lg:p-6">
-            <.form
-              for={%{}}
-              phx-change="update_filter"
-              phx-submit="update_filter"
-              class="space-y-4"
-            >
-              <div class="flex flex-col sm:flex-row gap-4">
-                <!-- Search Input -->
-                <div class="flex-1">
-                  <input
-                    name="search"
-                    type="text"
-                    aria-label="Search packages"
-                    placeholder="Search packages, author:username, label:slug"
-                    value={@params["search"] || ""}
-                    class="input input-bordered w-full bg-base-100 border-base-300 focus:border-primary"
-                    maxlength="100"
-                    phx-debounce="300"
-                  />
-                </div>
-
-                <!-- Sort Dropdown -->
-                <div class="sm:w-48">
-                  <select
-                    name="sort"
-                    aria-label="Sort packages"
-                    class="select select-bordered w-full bg-base-100 border-base-300 focus:border-primary"
-                  >
-                    <option value="recent" selected={(@params["sort"] || "recent") == "recent"}>
-                      Most Recent
-                    </option>
-                    <option value="downloads" selected={@params["sort"] == "downloads"}>
-                      Most Downloads
-                    </option>
-                    <option value="name" selected={@params["sort"] == "name"}>Name (A-Z)</option>
-                  </select>
-                </div>
-
-                <!-- Search Button -->
-                <button type="submit" class="btn btn-primary">
-                  <.icon name={:search} type={:outline} class="w-4 h-4 mr-2" /> Search
-                </button>
-              </div>
-            </.form>
-
-            <!-- Results Info -->
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-4 pt-4 border-t border-base-300">
-              <div class="text-sm text-base-content/70">
-                Showing {length(@packages)} of {Map.get(@meta, :total_count, 0)} packages
-                <%= if @params["search"] && @params["search"] != "" do %>
-                  for "<span class="font-medium text-base-content">{@params["search"]}</span>"
-                <% end %>
-              </div>
-
-              <%= if @filtered do %>
-                <.link
-                  patch={~p"/packages"}
-                  class="text-sm text-primary hover:text-primary/80 transition-colors"
-                >
-                  Clear filters
-                </.link>
-              <% end %>
-            </div>
-          </div>
+    <div class="page-container max-w-6xl pt-8 pb-12 lg:pt-10 lg:pb-16">
+      <div class="search-page-head">
+        <div>
+          <h1>Browse packages</h1>
+          <p class="search-page-sub">Search the registry by name, summary, owner, or label.</p>
         </div>
+        <span class="search-page-meta">{Map.get(@meta, :total_count, 0)} PACKAGES</span>
       </div>
-    </div>
 
-    <div class="page-container max-w-6xl py-6 lg:py-8">
-      <%= if length(@packages) > 0 do %>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          <%= for package <- @packages do %>
-            <.package
-              name={package.name}
-              version={Luxpkgs.Packages.latest_version(package)}
-              released_at={Luxpkgs.Packages.latest_release_date(package)}
-              download_count={Enum.sum(for r <- package.releases, do: r.download_count)}
-              description={package.summary || ""}
-              featured={not is_nil(package.featured_at)}
-            />
+      <.form
+        id="packages-search-form"
+        for={%{}}
+        phx-change="update_filter"
+        phx-submit="update_filter"
+        class="search-form"
+      >
+        <label class="search-field">
+          <.icon name={:search} type={:outline} class="search-icon" />
+          <input
+            name="search"
+            type="text"
+            aria-label="Search packages"
+            placeholder="Search packages, author:username, label:slug"
+            value={@params["search"] || ""}
+            maxlength="100"
+            phx-debounce="300"
+            autocomplete="off"
+          />
+        </label>
+        <label class="select-field">
+          <select name="sort" aria-label="Sort packages">
+            <option value="recent" selected={(@params["sort"] || "recent") == "recent"}>
+              Most Recent
+            </option>
+            <option value="downloads" selected={@params["sort"] == "downloads"}>
+              Most Downloads
+            </option>
+            <option value="name" selected={@params["sort"] == "name"}>Name (A-Z)</option>
+          </select>
+        </label>
+      </.form>
+
+      <div class="results-meta-row">
+        <span class="results-count">
+          Showing {length(@packages)} of {Map.get(@meta, :total_count, 0)} packages
+          <%= if @params["search"] && @params["search"] != "" do %>
+            for "<span class="font-medium text-base-content">{@params["search"]}</span>"
+          <% end %>
+        </span>
+        <div class="results-meta-actions">
+          <%= if @filtered do %>
+            <.link patch={~p"/packages"} class="results-clear">Clear filters</.link>
           <% end %>
         </div>
-        <.pagination meta={@meta} path={~p"/packages"} />
+      </div>
+
+      <%= if length(@packages) > 0 do %>
+        <div class="results-layout" id="search-results" phx-hook="PackagePreview">
+          <section class="package-list" aria-label="Package results">
+            <div class="list-head" aria-hidden="true">
+              <span>Package</span>
+              <span>Owner</span>
+              <span>Updated</span>
+              <span>Downloads</span>
+            </div>
+
+            <%= for {package, index} <- Enum.with_index(@packages) do %>
+              <div class="package-item">
+                <.link
+                  navigate={~p"/package/#{package.name}"}
+                  class={["package-row", index == 0 && "is-selected"]}
+                  data-package={package.name}
+                >
+                  <span class="package-cell">
+                    <span class="package-name-row">
+                      <span class="package-name">{package.name}</span>
+                    </span>
+                    <span class="package-summary">
+                      {package.summary || "No description available"}
+                    </span>
+                    <span class="package-mobile-meta">
+                      v{preview_version(package)} / {format_count(preview_downloads(package))} downloads
+                    </span>
+                  </span>
+                  <span class="package-owner">{preview_owner(package)}</span>
+                  <span class="package-updated">{preview_date(package)}</span>
+                  <span class="package-downloads">
+                    {format_count(preview_downloads(package))}
+                  </span>
+                </.link>
+              </div>
+            <% end %>
+          </section>
+
+          <aside class="preview-panel" aria-label="Package preview">
+            <%= for {package, index} <- Enum.with_index(@packages) do %>
+              <div
+                class={["package-preview", index == 0 && "is-selected"]}
+                data-package={package.name}
+                hidden={index != 0}
+              >
+                <div class="preview-head">
+                  <h2>{package.name}</h2>
+                  <span class="preview-owner">{preview_owner(package)}</span>
+                </div>
+                <p class="preview-summary">
+                  {package.summary || "No description available"}
+                </p>
+
+                <.command_block
+                  id={"install-command-#{package.name}"}
+                  label="Install to project with Lux"
+                  command={"lx add #{package.name}"}
+                />
+
+                <dl class="preview-meta">
+                  <div>
+                    <dt>Version</dt>
+                    <dd>{preview_version(package)}</dd>
+                  </div>
+                  <div>
+                    <dt>Releases</dt>
+                    <dd>{length(package.releases)}</dd>
+                  </div>
+                  <div>
+                    <dt>License</dt>
+                    <dd>{preview_license(package)}</dd>
+                  </div>
+                  <div>
+                    <dt>Required Lua</dt>
+                    <dd>{preview_lua(package)}</dd>
+                  </div>
+                  <div>
+                    <dt>Updated</dt>
+                    <dd>{preview_date(package)}</dd>
+                  </div>
+                  <div>
+                    <dt>Downloads</dt>
+                    <dd>{format_count(preview_downloads(package))}</dd>
+                  </div>
+                  <div class="labels-cell">
+                    <dt>Labels</dt>
+                    <dd>
+                      <%= if preview_labels(package) == [] do %>
+                        <span class="preview-hint">No labels</span>
+                      <% else %>
+                        <span class="tag-row">
+                          <span
+                            :for={label <- preview_labels(package)}
+                            class={[
+                              "badge badge-soft badge-sm",
+                              label.kind == :ecosystem && "ecosystem-label"
+                            ]}
+                          >
+                            {label.name}
+                          </span>
+                        </span>
+                      <% end %>
+                    </dd>
+                  </div>
+                </dl>
+
+                <.link navigate={~p"/package/#{package.name}"} class="primary-link">
+                  View package
+                </.link>
+                <p class="preview-hint">
+                  Hover or focus a row to preview.
+                </p>
+              </div>
+            <% end %>
+          </aside>
+        </div>
+        <%= if (Map.get(@meta, :total_pages) || 1) > 1 do %>
+          <.pagination meta={@meta} path={~p"/packages"} />
+        <% end %>
 
         <%= if @related_search do %>
           <section class="related-search-strip" aria-labelledby="related-search-title">
@@ -113,18 +192,56 @@
               </.link>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div class="package-list related-search-list">
+              <div class="list-head" aria-hidden="true">
+                <span>Package</span>
+                <span>Match</span>
+                <span>Updated</span>
+                <span>Downloads</span>
+              </div>
+
               <%= for card <- @related_search.cards do %>
-                <.package
-                  name={card.package.name}
-                  version={Luxpkgs.Packages.latest_version(card.package)}
-                  released_at={Luxpkgs.Packages.latest_release_date(card.package)}
-                  download_count={Enum.sum(for r <- card.package.releases, do: r.download_count)}
-                  description={card.package.summary || ""}
-                  featured={not is_nil(card.package.featured_at)}
-                  signal_label={card.signal_label}
-                  signal_kind={card.signal_kind}
-                />
+                <div class="package-item">
+                  <.link
+                    navigate={~p"/package/#{card.package.name}"}
+                    class="package-row"
+                  >
+                    <span class="package-cell">
+                      <span class="package-name-row">
+                        <span class="package-name">{card.package.name}</span>
+                      </span>
+                      <span class="package-summary">
+                        {card.package.summary || "No description available"}
+                      </span>
+                      <%= if card.package.labels != [] do %>
+                        <span class="tag-row related-row-tags">
+                          <span
+                            :for={label <- card.package.labels}
+                            class={[
+                              "badge badge-soft badge-sm",
+                              label.kind == :ecosystem && "ecosystem-label"
+                            ]}
+                          >
+                            {label.name}
+                          </span>
+                        </span>
+                      <% end %>
+                    </span>
+                    <span class="package-signal">
+                      <span class={[
+                        "badge badge-soft badge-sm signal-badge",
+                        card.signal_kind == :ecosystem && "is-ecosystem",
+                        card.signal_kind == :similar && "is-similar"
+                      ]}>
+                        {card.signal_label}
+                      </span>
+                    </span>
+                    <span class="package-updated">{preview_date(card.package)}</span>
+                    <span class="package-downloads">
+                      {format_count(preview_downloads(card.package))}
+                    </span>
+                  </.link>
+                </div>
               <% end %>
             </div>
           </section>
