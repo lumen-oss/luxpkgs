@@ -1816,4 +1816,15 @@ html[data-theme="light"] .source-pane .lumis .l-property {
   }
 }
 
+.package-list-no-owner .list-head,
+.package-list-no-owner .package-row {
+  grid-template-columns: minmax(0, 1fr) 7.8rem 6rem;
+}
+
+@media (max-width: 760px) {
+  .package-list-no-owner .package-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
 
