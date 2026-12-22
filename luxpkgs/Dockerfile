@@ -25,7 +25,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends build-essential git npm \
   && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g pnpm@12.9.0
+RUN npm install -g pnpm@12.29.0
 
 # prepare build dir
 WORKDIR /app

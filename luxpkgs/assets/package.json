@@ -1,6 +1,6 @@
 {
   "private": true,
-  "packageManager": "pnpm@12.9.0",
+  "packageManager": "pnpm@12.29.0",
   "dependencies": {
     "@tailwindcss/typography": "^0.5.20",
     "typed.js": "^2.1.0"

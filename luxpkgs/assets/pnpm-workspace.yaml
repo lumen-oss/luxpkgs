@@ -1,3 +1,7 @@
+# NixOS provides pnpm through nixpkgs; do not download a dynamically linked
+# binary when package.json pins a different version.
+pmOnFail: ignore
+
 # pnpm will fail if a package's trust level has decreased compared to previous releases.
 # For example, if a package was previously published by a trusted publisher but now only has
 # provenance or no trust evidence, installation will fail.
