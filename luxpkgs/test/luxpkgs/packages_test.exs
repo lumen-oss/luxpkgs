@@ -576,6 +576,126 @@ defmodule Luxpkgs.PackagesTest do
       assert Enum.map(packages, & &1.id) == [ecosystem.id]
       assert meta.total_count == 1
     end
+
+    test "related_packages/1 ranks by shared label count and name and separates kinds" do
+      scope = user_scope_fixture()
+      current = package_fixture(scope, %{name: "rel-current"})
+
+      release_fixture(scope, current,
+        metadata: %{
+          "labels" => ["ecosystem:neorg", "ecosystem:luasql", "Web", "Notes"]
+        }
+      )
+
+      eco_both_b = package_fixture(scope, %{name: "rel-eco-both-b"})
+
+      release_fixture(scope, eco_both_b,
+        metadata: %{"labels" => ["ecosystem:neorg", "ecosystem:luasql"]}
+      )
+
+      eco_both_a = package_fixture(scope, %{name: "rel-eco-both-a"})
+
+      release_fixture(scope, eco_both_a,
+        metadata: %{"labels" => ["ecosystem:luasql", "ecosystem:neorg", "Other"]}
+      )
+
+      eco_one = package_fixture(scope, %{name: "rel-eco-one"})
+
+      release_fixture(scope, eco_one, metadata: %{"labels" => ["ecosystem:neorg", "Web"]})
+
+      eco_none = package_fixture(scope, %{name: "rel-eco-none"})
+      release_fixture(scope, eco_none, metadata: %{"labels" => ["ecosystem:other"]})
+
+      overlap = package_fixture(scope, %{name: "rel-overlap"})
+
+      release_fixture(scope, overlap,
+        metadata: %{"labels" => ["ecosystem:neorg", "Web", "Notes"]}
+      )
+
+      eco_hidden = package_fixture(scope, %{name: "rel-eco-hidden"})
+
+      release_fixture(scope, eco_hidden,
+        metadata: %{"labels" => ["ecosystem:neorg", "ecosystem:luasql"]}
+      )
+
+      set_status!(eco_hidden, :hidden)
+
+      sim_two_b = package_fixture(scope, %{name: "rel-sim-two-b"})
+      release_fixture(scope, sim_two_b, metadata: %{"labels" => ["Web", "Notes"]})
+
+      sim_two_a = package_fixture(scope, %{name: "rel-sim-two-a"})
+
+      release_fixture(scope, sim_two_a, metadata: %{"labels" => ["Notes", "Web", "Other"]})
+
+      sim_one = package_fixture(scope, %{name: "rel-sim-one"})
+      release_fixture(scope, sim_one, metadata: %{"labels" => ["Web"]})
+
+      sim_hidden = package_fixture(scope, %{name: "rel-sim-hidden"})
+      release_fixture(scope, sim_hidden, metadata: %{"labels" => ["Web", "Notes"]})
+      set_status!(sim_hidden, :hidden)
+
+      related = Packages.related_packages(current)
+
+      assert Enum.map(related.ecosystem, & &1.name) == [
+               "rel-eco-both-a",
+               "rel-eco-both-b",
+               "rel-eco-one",
+               "rel-overlap"
+             ]
+
+      assert Enum.map(related.similar, & &1.name) == [
+               "rel-sim-two-a",
+               "rel-sim-two-b",
+               "rel-sim-one"
+             ]
+
+      refute Enum.any?(related.ecosystem, &(&1.id == eco_hidden.id))
+      refute Enum.any?(related.similar, &(&1.id == sim_hidden.id))
+      refute Enum.any?(related.similar, &(&1.id == overlap.id))
+      refute Enum.any?(related.similar, &(&1.id == eco_one.id))
+
+      shared_eco = Enum.find(related.ecosystem, &(&1.id == eco_both_a.id))
+
+      assert Enum.map(shared_eco.labels, & &1.name) |> Enum.sort() ==
+               ["ecosystem:luasql", "ecosystem:neorg"]
+
+      shared_similar = Enum.find(related.similar, &(&1.id == sim_two_a.id))
+      assert Enum.map(shared_similar.labels, & &1.name) |> Enum.sort() == ["Notes", "Web"]
+    end
+
+    test "related_packages/1 handles empty labels and caps each section at six" do
+      scope = user_scope_fixture()
+      no_labels = package_fixture(scope, %{name: "rel-no-labels"})
+      assert Packages.related_packages(no_labels) == %{ecosystem: [], similar: []}
+
+      generic_current = package_fixture(scope, %{name: "rel-generic-current"})
+      release_fixture(scope, generic_current, metadata: %{"labels" => ["Shared"]})
+
+      for i <- 1..7 do
+        package = package_fixture(scope, %{name: "rel-generic-#{i}"})
+        release_fixture(scope, package, metadata: %{"labels" => ["Shared"]})
+      end
+
+      generic_related = Packages.related_packages(generic_current)
+      assert generic_related.ecosystem == []
+
+      assert Enum.map(generic_related.similar, & &1.name) ==
+               Enum.map(1..6, &"rel-generic-#{&1}")
+
+      ecosystem_current = package_fixture(scope, %{name: "rel-eco-current"})
+      release_fixture(scope, ecosystem_current, metadata: %{"labels" => ["ecosystem:Group"]})
+
+      for i <- 1..7 do
+        package = package_fixture(scope, %{name: "rel-eco-#{i}"})
+        release_fixture(scope, package, metadata: %{"labels" => ["ecosystem:Group"]})
+      end
+
+      ecosystem_related = Packages.related_packages(ecosystem_current)
+      assert ecosystem_related.similar == []
+
+      assert Enum.map(ecosystem_related.ecosystem, & &1.name) ==
+               Enum.map(1..6, &"rel-eco-#{&1}")
+    end
   end
 
   alias Luxpkgs.Repo

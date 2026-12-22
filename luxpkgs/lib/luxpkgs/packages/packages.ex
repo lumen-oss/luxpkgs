@@ -54,6 +54,66 @@ defmodule Luxpkgs.Packages do
     |> Repo.aggregate(:count, :id)
   end
 
+  # We show at max 2 columns with 3 rows each. That's a sensible default. Modify later if needed.
+  @max_related_packages 6
+
+  @doc """
+  Returns visible active packages related to a package by shared label kind.
+  """
+  def related_packages(%Package{} = package) do
+    ecosystem = related_packages_by_kind(package, :ecosystem, [])
+    similar = related_packages_by_kind(package, :generic, Enum.map(ecosystem, & &1.id))
+    %{ecosystem: ecosystem, similar: similar}
+  end
+
+  defp related_packages_by_kind(%Package{id: package_id}, kind, excluded_ids) do
+    label_ids =
+      Repo.all(
+        from l in Label,
+          join: pl in "package_labels",
+          on: pl.label_id == l.id,
+          where: pl.package_id == ^package_id and l.kind == ^kind,
+          select: l.id
+      )
+
+    if label_ids == [] do
+      []
+    else
+      ranked_ids =
+        Package
+        |> visible()
+        |> where([p], p.id != ^package_id)
+        |> exclude_ids(excluded_ids)
+        |> join(:inner, [p], pl in "package_labels", on: pl.package_id == p.id)
+        |> where([_p, pl], pl.label_id in ^label_ids)
+        |> group_by([p], [p.id, p.name])
+        |> order_by([p, pl], desc: count(pl.label_id), asc: p.name)
+        |> limit(@max_related_packages)
+        |> select([p], p.id)
+        |> Repo.all()
+
+      packages_by_id =
+        Package
+        |> where([p], p.id in ^ranked_ids)
+        |> preload(labels: ^from(l in Label, where: l.id in ^label_ids))
+        |> Repo.all()
+        |> Map.new(&{&1.id, &1})
+
+      Enum.flat_map(ranked_ids, fn id ->
+        case packages_by_id[id] do
+          nil -> []
+          package -> [package]
+        end
+      end)
+    end
+  end
+
+  defp exclude_ids(query, []), do: query
+
+  defp exclude_ids(query, ids) do
+    where(query, [p], p.id not in ^ids)
+  end
+
   @doc """
   Returns a paginated list of packages using Flop.
 
