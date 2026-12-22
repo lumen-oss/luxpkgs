@@ -10,6 +10,8 @@ defmodule LuxpkgsWeb.PackageBox do
   attr :status, :atom, default: :active
   attr :released_at, :any, default: nil
   attr :featured, :boolean, default: false
+  attr :signal_label, :string, default: nil
+  attr :signal_kind, :atom, default: nil
 
   def package(assigns) do
     ~H"""
@@ -48,6 +50,16 @@ defmodule LuxpkgsWeb.PackageBox do
               <.icon name={:clock} type={:outline} class="w-3 h-3" />
               <span>{format_date(@released_at)}</span>
             </div>
+          </div>
+
+          <div :if={@signal_label} class="flex">
+            <span class={[
+              "badge badge-soft badge-sm signal-badge",
+              @signal_kind == :ecosystem && "is-ecosystem",
+              @signal_kind == :similar && "is-similar"
+            ]}>
+              {@signal_label}
+            </span>
           </div>
         </div>
       </div>

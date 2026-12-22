@@ -346,4 +346,108 @@ defmodule LuxpkgsWeb.PageLiveTest do
     assert html =~ "literal_label_colon"
     refute html =~ "label_other_pkg"
   end
+
+  test "shows related packages strip on exact package-name search", %{conn: conn} do
+    scope = user_scope_fixture()
+    target = package_fixture(scope, %{name: "search_rel_target"})
+
+    release_fixture(scope, target, metadata: %{"labels" => ["ecosystem:neorg", "notes"]})
+
+    for name <- ["rel_eco_one", "rel_eco_two"] do
+      package = package_fixture(scope, %{name: name})
+      release_fixture(scope, package, metadata: %{"labels" => ["ecosystem:neorg"]})
+    end
+
+    for name <- ["rel_sim_one", "rel_sim_two"] do
+      package = package_fixture(scope, %{name: name})
+      release_fixture(scope, package, metadata: %{"labels" => ["notes"]})
+    end
+
+    {:ok, view, html} = live(conn, ~p"/packages?search=search_rel_target")
+
+    assert has_element?(view, ".related-search-strip")
+    assert render(element(view, ".related-search-strip")) =~ "Related to search_rel_target"
+
+    assert has_element?(
+             view,
+             ".related-search-strip a[href='/package/search_rel_target?tab=related']"
+           )
+
+    assert has_element?(
+             view,
+             ".related-search-strip .signal-badge.is-ecosystem",
+             "Same ecosystem"
+           )
+
+    assert has_element?(
+             view,
+             ".related-search-strip .signal-badge.is-similar",
+             "Similar purpose"
+           )
+
+    assert html =~ "rel_eco_one"
+    assert html =~ "rel_eco_two"
+    assert html =~ "rel_sim_one"
+    assert html =~ "rel_sim_two"
+  end
+
+  test "hides related strip unless free text exactly matches a visible package name", %{
+    conn: conn
+  } do
+    scope = user_scope_fixture()
+    target = package_fixture(scope, %{name: "search_exact_pkg"})
+    release_fixture(scope, target, metadata: %{"labels" => ["ecosystem:neorg"]})
+
+    related = package_fixture(scope, %{name: "search_rel_other"})
+    release_fixture(scope, related, metadata: %{"labels" => ["ecosystem:neorg"]})
+
+    username = scope.user.username
+
+    for search <- [
+          "search_exact",
+          "author%3A#{username}",
+          "label%3Aecosystem-neorg",
+          "search_exact_pkg+author%3A#{username}"
+        ] do
+      {:ok, view, _html} = live(conn, "/packages?search=#{search}")
+      refute has_element?(view, ".related-search-strip")
+    end
+
+    plain = package_fixture(scope, %{name: "plain_exact_pkg"})
+    {:ok, view, _html} = live(conn, ~p"/packages?search=#{plain.name}")
+    refute has_element?(view, ".related-search-strip")
+  end
+
+  test "caps related strip at six cards and excludes main results", %{conn: conn} do
+    scope = user_scope_fixture()
+    target = package_fixture(scope, %{name: "search_cap_pkg"})
+
+    release_fixture(scope, target, metadata: %{"labels" => ["ecosystem:neorg", "notes"]})
+
+    for i <- 1..2 do
+      package = package_fixture(scope, %{name: "cap_eco_#{i}"})
+      release_fixture(scope, package, metadata: %{"labels" => ["ecosystem:neorg"]})
+    end
+
+    for i <- 1..5 do
+      package = package_fixture(scope, %{name: "cap_sim_#{i}"})
+      release_fixture(scope, package, metadata: %{"labels" => ["notes"]})
+    end
+
+    excluded = package_fixture(scope, %{name: "search_cap_pkg_eco"})
+    release_fixture(scope, excluded, metadata: %{"labels" => ["ecosystem:neorg"]})
+
+    {:ok, view, html} = live(conn, ~p"/packages?search=search_cap_pkg")
+    strip_html = render(element(view, ".related-search-strip"))
+
+    assert html =~ "Showing 2 of 2 packages"
+    assert strip_html =~ "cap_eco_1"
+    assert strip_html =~ "cap_eco_2"
+    assert strip_html =~ "cap_sim_1"
+    assert strip_html =~ "cap_sim_2"
+    assert strip_html =~ "cap_sim_3"
+    assert strip_html =~ "cap_sim_4"
+    refute strip_html =~ "cap_sim_5"
+    refute strip_html =~ "search_cap_pkg_eco"
+  end
 end

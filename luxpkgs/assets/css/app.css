@@ -1228,3 +1228,72 @@ html[data-theme="light"] .source-pane .lumis .l-property {
   }
 }
 
+.related-search-strip {
+  margin-top: 2.25rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 78%, transparent);
+}
+
+.related-search-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.related-search-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.related-search-head p {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+}
+
+.related-search-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+  color: var(--color-primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.related-search-link:hover {
+  text-decoration: underline;
+}
+
+.related-search-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.signal-badge.is-ecosystem {
+  background-color: color-mix(in oklab, var(--color-primary) 12%, transparent);
+  border-color: color-mix(in oklab, var(--color-primary) 24%, transparent);
+  color: color-mix(in oklab, var(--color-primary) 82%, var(--color-base-content));
+}
+
+.signal-badge.is-similar {
+  background-color: color-mix(in oklab, var(--color-secondary) 10%, transparent);
+  border-color: color-mix(in oklab, var(--color-secondary) 22%, transparent);
+  color: color-mix(in oklab, var(--color-secondary) 78%, var(--color-base-content));
+}
+
+@media (max-width: 700px) {
+  .related-search-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+

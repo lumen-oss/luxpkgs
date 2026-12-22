@@ -96,6 +96,39 @@
           <% end %>
         </div>
         <.pagination meta={@meta} path={~p"/packages"} />
+
+        <%= if @related_search do %>
+          <section class="related-search-strip" aria-labelledby="related-search-title">
+            <div class="related-search-head">
+              <div>
+                <h2 id="related-search-title">Related to {@related_search.package.name}</h2>
+                <p>Packages in the same ecosystem and with a similar purpose.</p>
+              </div>
+              <.link
+                navigate={~p"/package/#{@related_search.package.name}?tab=related"}
+                class="related-search-link"
+              >
+                View all related packages
+                <.icon name={:arrow_up_right} type={:outline} class="w-3.5 h-3.5" />
+              </.link>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <%= for card <- @related_search.cards do %>
+                <.package
+                  name={card.package.name}
+                  version={Luxpkgs.Packages.latest_version(card.package)}
+                  released_at={Luxpkgs.Packages.latest_release_date(card.package)}
+                  download_count={Enum.sum(for r <- card.package.releases, do: r.download_count)}
+                  description={card.package.summary || ""}
+                  featured={not is_nil(card.package.featured_at)}
+                  signal_label={card.signal_label}
+                  signal_kind={card.signal_kind}
+                />
+              <% end %>
+            </div>
+          </section>
+        <% end %>
       <% else %>
         <.empty_state
           icon={:folder}
