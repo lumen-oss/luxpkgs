@@ -23,6 +23,10 @@ defmodule Luxpkgs.Application do
           id: :search_cache
         ),
         Supervisor.child_spec(
+          {Cachex, name: :package_graph_cache, limit: 1_000},
+          id: :package_graph_cache
+        ),
+        Supervisor.child_spec(
           {Cachex, name: :totp_backup_codes, limit: 1_000},
           id: :totp_backup_codes_cache
         ),

@@ -68,5 +68,6 @@ defmodule Luxpkgs.Packages.Release do
   end
 
   defp metadata_from(%{"metadata" => metadata}) when is_map(metadata), do: metadata
+  defp metadata_from(%{metadata: metadata}) when is_map(metadata), do: metadata
   defp metadata_from(_body), do: %{}
 end

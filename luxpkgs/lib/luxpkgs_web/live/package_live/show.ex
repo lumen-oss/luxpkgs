@@ -2,6 +2,9 @@ defmodule LuxpkgsWeb.PackageLive.Show do
   alias Luxpkgs.Accounts.User
   alias Luxpkgs.Moderation
   alias Luxpkgs.Packages
+  alias Luxpkgs.Packages.DependencyConstraint
+  alias Luxpkgs.Packages.DependencyGraph
+  alias LuxpkgsWeb.PackageGraph
   alias LuxpkgsWeb.RateLimit
   use LuxpkgsWeb, :live_view
 
@@ -75,6 +78,26 @@ defmodule LuxpkgsWeb.PackageLive.Show do
 
   def handle_event("toggle_install_methods", _params, socket) do
     {:noreply, update(socket, :install_methods_open, &(!&1))}
+  end
+
+  def handle_event("select_graph_version", %{"version" => version} = params, socket) do
+    tab =
+      case params["tab"] do
+        "dependencies" -> :dependencies
+        "dependents" -> :dependents
+        _ -> socket.assigns[:tab] || :dependencies
+      end
+
+    tab = if tab in [:dependencies, :dependents], do: tab, else: :dependencies
+
+    path =
+      PackageGraph.tab_path(
+        socket.assigns.package.name,
+        tab,
+        normalize_version(version)
+      )
+
+    {:noreply, push_patch(socket, to: path, replace: true)}
   end
 
   defp set_release_yanked(socket, id, action) do
@@ -160,8 +183,93 @@ defmodule LuxpkgsWeb.PackageLive.Show do
     end
   end
 
-  def handle_params(%{"name" => name}, _url, socket) do
-    {:noreply, assign(socket, :package_name, name)}
+  def handle_params(%{"name" => name} = params, _url, socket) do
+    tab = parse_tab(params["tab"])
+    version = normalize_version(params["version"])
+
+    socket =
+      socket
+      |> assign(:package_name, name)
+      |> assign(:tab, tab)
+      |> assign(:version, version)
+      |> assign_graph_state(tab, version)
+
+    {:noreply, socket}
+  end
+
+  defp assign_graph_state(socket, :overview, _version) do
+    socket
+    |> assign(:graph_payload, nil)
+    |> assign(:graph_error, nil)
+    |> assign(:graph_versions, [])
+    |> assign(:selected_version, nil)
+  end
+
+  defp assign_graph_state(socket, tab, version) when tab in [:dependencies, :dependents] do
+    case socket.assigns[:package] do
+      %{status: :active} = package ->
+        versions = active_versions(package)
+
+        case DependencyGraph.fetch(tab, package.name, version) do
+          {:ok, payload} ->
+            socket
+            |> assign(:graph_payload, payload)
+            |> assign(:graph_error, nil)
+            |> assign(:graph_versions, payload.available_versions)
+            |> assign(:selected_version, payload.root_version)
+
+          {:error, reason} ->
+            selected = if version in versions, do: version, else: List.first(versions)
+
+            socket
+            |> assign(:graph_payload, nil)
+            |> assign(:graph_error, reason)
+            |> assign(:graph_versions, versions)
+            |> assign(:selected_version, selected)
+        end
+
+      _package ->
+        socket
+        |> assign(:graph_payload, nil)
+        |> assign(:graph_error, :not_found)
+        |> assign(:graph_versions, [])
+        |> assign(:selected_version, nil)
+    end
+  end
+
+  defp parse_tab("dependencies"), do: :dependencies
+  defp parse_tab("dependents"), do: :dependents
+  defp parse_tab(_tab), do: :overview
+
+  defp normalize_version(version) when is_binary(version) do
+    trimmed = String.trim(version)
+    if trimmed == "", do: nil, else: trimmed
+  end
+
+  defp normalize_version(_version), do: nil
+
+  defp active_versions(package) do
+    package.releases
+    |> Enum.reject(& &1.yanked_at)
+    |> Enum.sort(fn left, right ->
+      left_version = to_string(left.version)
+      right_version = to_string(right.version)
+
+      case DependencyConstraint.compare_versions(left_version, right_version) do
+        :gt -> true
+        :lt -> false
+        :eq -> {left_version, left.id} > {right_version, right.id}
+        :error -> left_version > right_version
+      end
+    end)
+    |> Enum.map(&to_string(&1.version))
+  end
+
+  defp last_update_date(package) do
+    case Packages.latest_release(package) do
+      nil -> package.updated_at
+      release -> release.inserted_at
+    end
   end
 
   defp format_date(date) do

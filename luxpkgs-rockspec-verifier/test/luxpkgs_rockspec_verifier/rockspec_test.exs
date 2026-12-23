@@ -678,6 +678,7 @@ defmodule LuxpkgsRockspecVerifier.RockspecTest do
     lua = ">= 5.1"
     supported_platforms = { "unix", "!windows" }
     dependencies = { "lua >= 5.1", "foo >= 1.0" }
+    build_dependencies = { "luacheck", "busted >= 2.0" }
     external_dependencies = {
       OPENSSL = { header = "openssl/ssl.h", library = "ssl" },
       ZLIB = "z"
@@ -700,6 +701,7 @@ defmodule LuxpkgsRockspecVerifier.RockspecTest do
       assert metadata["lua"] == ">= 5.1"
       assert metadata["platforms"] == ["unix", "!windows"]
       assert metadata["dependencies"] == ["lua >= 5.1", "foo >= 1.0"]
+      assert metadata["build_dependencies"] == ["luacheck", "busted >= 2.0"]
 
       assert metadata["external_dependencies"] == [
                %{"name" => "OPENSSL", "header" => "openssl/ssl.h", "library" => "ssl"},
@@ -716,6 +718,7 @@ defmodule LuxpkgsRockspecVerifier.RockspecTest do
       assert parsed.version == "1.0.0"
       assert parsed.summary == "A package"
       assert parsed.description == "# Meta\n\nLong description."
+      assert parsed.metadata["build_dependencies"] == ["luacheck", "busted >= 2.0"]
       assert parsed.metadata["license"] == "MIT"
     end
 

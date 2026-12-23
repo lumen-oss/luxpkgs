@@ -525,3 +525,87 @@ html[data-theme="light"] .source-pane .lumis .l-property {
   user-select: none;
 }
 
+.tabs.tabs-lift > .tab-content {
+  overflow: hidden;
+}
+
+.tabs.tabs-lift > .tab-content > [data-graph-panel] {
+  border: 0;
+  border-radius: 0;
+}
+
+.legend-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-radius: 999px;
+  border: 1.25px solid var(--color-primary);
+  background: var(--color-base-100);
+}
+
+.legend-dot.is-root {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.legend-dot.is-build {
+  border-color: var(--color-secondary);
+  border-style: dashed;
+}
+
+.legend-dot.is-missing {
+  border-color: var(--color-warning);
+  border-style: dotted;
+  background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+}
+
+.graph-stage {
+  isolation: isolate;
+}
+
+.graph-stage canvas {
+  display: block;
+}
+
+.graph-tooltip {
+  position: absolute;
+  z-index: 5;
+  width: 218px;
+  padding: 0.65rem 0.75rem;
+  pointer-events: none;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+  box-shadow: none;
+}
+
+.graph-tooltip[hidden] {
+  display: none;
+}
+
+.graph-tooltip-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.graph-tooltip-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-base-content);
+}
+
+.graph-tooltip-version {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
+.graph-tooltip-summary {
+  margin-top: 0.25rem;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
