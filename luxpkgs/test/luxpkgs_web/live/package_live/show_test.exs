@@ -273,7 +273,7 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
         "labels" => [
           "testing",
           "lua",
-          "a-very-long-label-that-should-be-truncated",
+          "a-very-long-label-that-should-be",
           "testing",
           "",
           42
@@ -295,9 +295,23 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
              "Issues"
            )
 
-    assert has_element?(lv, "#package-links span.badge.badge-soft", "testing")
-    assert has_element?(lv, "#package-links span.badge.badge-soft", "lua")
-    assert has_element?(lv, "#package-links span.badge.badge-soft", "a-very-long-label-tha...")
+    assert has_element?(
+             lv,
+             ~s{#package-links a.badge.badge-soft[href="/packages?search=label:testing"][title="testing"]},
+             "testing"
+           )
+
+    assert has_element?(
+             lv,
+             ~s{#package-links a.badge.badge-soft[href="/packages?search=label:lua"][title="lua"]},
+             "lua"
+           )
+
+    assert has_element?(
+             lv,
+             ~s{#package-links a.badge.badge-soft[href="/packages?search=label:a-very-long-label-that-should-be"][title="a-very-long-label-that-should-be"]},
+             "a-very-long-label-tha..."
+           )
   end
 
   test "ignores unsafe URLs and caps label chips", %{conn: conn} do
@@ -314,15 +328,19 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
 
     {:ok, lv, html} = live(conn, ~p"/package/#{package.name}")
 
-    refute has_element?(lv, "#package-links a")
+    refute has_element?(lv, "#package-links a[target='_blank']")
     refute html =~ "javascript:alert"
     refute html =~ "data:text/html"
 
     for label <- ~w(one two three four five six) do
-      assert has_element?(lv, "#package-links span.badge.badge-soft", label)
+      assert has_element?(
+               lv,
+               ~s{#package-links a.badge.badge-soft[href="/packages?search=label:#{label}"][title="#{label}"]},
+               label
+             )
     end
 
-    refute has_element?(lv, "#package-links span.badge.badge-soft", "seven")
+    refute has_element?(lv, "#package-links a.badge.badge-soft", "seven")
   end
 
   test "hides the homepage, issues and label row when metadata is empty", %{conn: conn} do
@@ -708,6 +726,82 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
 
     render_click(lv, "unyank_release", %{"id" => to_string(latest.id)})
     assert has_element?(lv, "#tab-dependencies .tab-count", "2")
+  end
+
+  test "renders ecosystem and similar related packages with shared labels", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "rel-show-pkg"})
+    release_fixture(scope, package, metadata: %{"labels" => ["ecosystem:neorg", "notes"]})
+
+    ecosystem = package_fixture(scope, %{name: "rel-show-eco"})
+
+    release_fixture(scope, ecosystem, metadata: %{"labels" => ["ecosystem:neorg", "notes"]})
+
+    similar = package_fixture(scope, %{name: "rel-show-sim"})
+    release_fixture(scope, similar, metadata: %{"labels" => ["notes"]})
+
+    unrelated = package_fixture(scope, %{name: "rel-show-other"})
+    release_fixture(scope, unrelated, metadata: %{"labels" => ["other"]})
+
+    {:ok, lv, html} = live(conn, ~p"/package/#{package.name}?tab=related")
+
+    assert html =~ "Related Packages"
+    assert has_element?(lv, "#tab-related[aria-selected='true']")
+    assert has_element?(lv, "#tab-related .tab-count", "2")
+    assert has_element?(lv, "#panel-related")
+
+    assert has_element?(
+             lv,
+             "#panel-related .related-group[aria-labelledby='related-ecosystem-title'] .related-count",
+             "Showing 1 package"
+           )
+
+    assert has_element?(
+             lv,
+             "#panel-related .related-group[aria-labelledby='related-similar-title'] .related-count",
+             "Showing 1 package"
+           )
+
+    ecosystem_card =
+      lv |> element("#panel-related a[href='/package/rel-show-eco']") |> render()
+
+    assert ecosystem_card =~ "ecosystem:neorg"
+    assert ecosystem_card =~ "ecosystem-label"
+    refute ecosystem_card =~ "notes"
+
+    similar_card = lv |> element("#panel-related a[href='/package/rel-show-sim']") |> render()
+    assert similar_card =~ "notes"
+    refute similar_card =~ "ecosystem:neorg"
+    refute similar_card =~ "ecosystem-label"
+
+    refute has_element?(lv, "#panel-related a[href='/package/rel-show-other']")
+
+    labels_html = lv |> element("#package-links") |> render()
+    assert labels_html =~ "ecosystem-label"
+    assert :binary.match(labels_html, "ecosystem:neorg") < :binary.match(labels_html, "notes")
+  end
+
+  test "hides the related tab when there are no matches and falls back to overview", %{
+    conn: conn
+  } do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "solo-related-pkg"})
+    release_fixture(scope, package, metadata: %{"labels" => ["notes"]})
+
+    unlabeled = package_fixture(scope, %{name: "unlabeled-pkg"})
+    release_fixture(scope, unlabeled, metadata: %{})
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
+    refute has_element?(lv, "#tab-related")
+    refute has_element?(lv, "#panel-related")
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=related")
+    assert has_element?(lv, "#panel-overview")
+    refute has_element?(lv, "#panel-related")
+    refute has_element?(lv, "#tab-related")
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{unlabeled.name}")
+    refute has_element?(lv, "#tab-related")
   end
 
   defp create_graph_release(scope, package, version, runtime \\ [], build \\ []) do

@@ -11,10 +11,10 @@ defmodule Luxpkgs.Packages.Package do
       order_by: [:inserted_at],
       order_directions: [:desc]
     },
-    default_limit: 12,
+    default_limit: 10,
     max_limit: 50,
     adapter_opts: [
-      compound_fields: [search: [:name, :summary]]
+      compound_fields: [search: [:name, :summary, :description]]
     ]
   ]
 
@@ -27,6 +27,10 @@ defmodule Luxpkgs.Packages.Package do
     field :featured_at, :utc_datetime
     belongs_to :user, Luxpkgs.Accounts.User
     has_many :releases, Luxpkgs.Packages.Release
+
+    many_to_many :labels, Luxpkgs.Packages.Label,
+      join_through: "package_labels",
+      on_replace: :delete
 
     timestamps(type: :utc_datetime)
   end

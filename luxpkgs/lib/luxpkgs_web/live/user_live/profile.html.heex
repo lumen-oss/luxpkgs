@@ -116,19 +116,12 @@
           Showing {length(@packages)} of {@meta.total_count} packages
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          <%= for package <- @packages do %>
-            <.package
-              name={package.name}
-              version={Luxpkgs.Packages.latest_version(package)}
-              released_at={Luxpkgs.Packages.latest_release_date(package)}
-              download_count={Enum.sum(for(r <- package.releases, do: r.download_count))}
-              description={package.summary || ""}
-              status={package.status}
-              featured={not is_nil(package.featured_at)}
-            />
-          <% end %>
-        </div>
+        <.package_results
+          id="profile-packages"
+          packages={@packages}
+          show_owner={false}
+          show_status={true}
+        />
         <.pagination meta={@meta} path={~p"/users/#{@user.username}"} />
       <% end %>
     </div>

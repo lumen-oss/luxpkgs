@@ -5,7 +5,7 @@ defmodule LuxpkgsWeb.UserLive.Profile do
   use LuxpkgsWeb, :live_view
 
   import LuxpkgsWeb.Components.NotFound
-  import LuxpkgsWeb.PackageBox
+  import LuxpkgsWeb.PackageResults
 
   def mount(%{"username" => username}, _session, socket) do
     case Accounts.get_user_by_username(username) do

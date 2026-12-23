@@ -27,7 +27,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
            socket
            |> assign(:not_found, false)
            |> assign(:owner, owner?)
-           |> assign(:package, Luxpkgs.Repo.preload(package, :user))
+           |> assign(:package, Luxpkgs.Repo.preload(package, [:user, :labels]))
            |> assign(:metadata, latest_metadata(package))
            |> assign(:report_state, report_state(socket, package, owner?))
            |> assign(:install_methods_open, false)
@@ -108,13 +108,17 @@ defmodule LuxpkgsWeb.PackageLive.Show do
          true <- release.package_id == package.id,
          {:ok, _release} <- apply_release_action(action, socket, release) do
       # The versions list renders the preloaded releases, so reload the package to show the new state.
-      package = Packages.get_package_any(package.name) |> Luxpkgs.Repo.preload(:user)
+      package = Packages.get_package_any(package.name) |> Luxpkgs.Repo.preload([:user, :labels])
+      related_packages = Packages.related_packages(package)
+      tab = fallback_related_tab(socket.assigns[:tab], related_packages)
 
       {:noreply,
        socket
        |> assign(:package, package)
+       |> assign(:related_packages, related_packages)
+       |> assign(:tab, tab)
        |> assign(:metadata, latest_metadata(package))
-       |> assign_tab_counts(package, socket.assigns[:tab], socket.assigns[:version])
+       |> assign_tab_counts(package, tab, socket.assigns[:version])
        |> put_flash(:info, if(action == :yank, do: "Release yanked.", else: "Release unyanked."))}
     else
       _ ->
@@ -185,13 +189,18 @@ defmodule LuxpkgsWeb.PackageLive.Show do
   end
 
   def handle_params(%{"name" => name} = params, _url, socket) do
-    tab = parse_tab(params["tab"])
-    version = normalize_version(params["version"])
     package = socket.assigns[:package]
+
+    related_packages =
+      if package, do: Packages.related_packages(package), else: %{ecosystem: [], similar: []}
+
+    tab = params["tab"] |> parse_tab() |> fallback_related_tab(related_packages)
+    version = normalize_version(params["version"])
 
     socket =
       socket
       |> assign(:package_name, name)
+      |> assign(:related_packages, related_packages)
       |> assign(:tab, tab)
       |> assign(:version, version)
       |> assign_graph_state(tab, version)
@@ -200,7 +209,7 @@ defmodule LuxpkgsWeb.PackageLive.Show do
     {:noreply, socket}
   end
 
-  defp assign_graph_state(socket, tab, _version) when tab in [:overview, :versions] do
+  defp assign_graph_state(socket, tab, _version) when tab in [:overview, :versions, :related] do
     socket
     |> assign(:graph_payload, nil)
     |> assign(:graph_error, nil)
@@ -249,21 +258,32 @@ defmodule LuxpkgsWeb.PackageLive.Show do
         {:error, _reason} -> {nil, nil}
       end
 
+    related_count =
+      case socket.assigns[:related_packages] do
+        %{ecosystem: ecosystem, similar: similar} -> length(ecosystem) + length(similar)
+        _ -> 0
+      end
+
     assign(socket, :tab_counts, %{
       versions: length(releases),
       dependencies: dependencies,
-      dependents: dependents
+      dependents: dependents,
+      related: related_count
     })
   end
 
   defp assign_tab_counts(socket, _package, _tab, _version) do
-    assign(socket, :tab_counts, %{versions: 0, dependencies: nil, dependents: nil})
+    assign(socket, :tab_counts, %{versions: 0, dependencies: nil, dependents: nil, related: 0})
   end
 
   defp parse_tab("dependencies"), do: :dependencies
   defp parse_tab("dependents"), do: :dependents
   defp parse_tab("versions"), do: :versions
+  defp parse_tab("related"), do: :related
   defp parse_tab(_tab), do: :overview
+
+  defp fallback_related_tab(:related, %{ecosystem: [], similar: []}), do: :overview
+  defp fallback_related_tab(tab, _related_packages), do: tab
 
   defp normalize_version(version) when is_binary(version) do
     trimmed = String.trim(version)
@@ -377,16 +397,24 @@ defmodule LuxpkgsWeb.PackageLive.Show do
 
   defp safe_url(_url), do: nil
 
+  defp related_count_label(1), do: "Showing 1 package"
+  defp related_count_label(count), do: "Showing #{count} packages"
+
   @max_labels 6
   @max_label_length 24
 
-  defp labels(metadata) do
-    metadata
-    |> Map.get("labels", [])
-    |> List.wrap()
-    |> Enum.map(&bounded_string(&1, @max_label_length))
-    |> Enum.reject(&is_nil/1)
-    |> Enum.uniq()
+  defp labels(%{labels: labels}) do
+    labels
+    |> Enum.map(fn label ->
+      %{
+        name: label.name,
+        slug: label.slug,
+        kind: label.kind,
+        display_name: bounded_string(label.name, @max_label_length)
+      }
+    end)
+    |> Enum.reject(&is_nil(&1.display_name))
+    |> Enum.sort_by(fn label -> label.kind != :ecosystem end)
     |> Enum.take(@max_labels)
   end
 

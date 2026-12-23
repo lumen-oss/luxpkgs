@@ -35,16 +35,20 @@ defmodule Luxpkgs.PackagesFixtures do
     File.write!(storage_path, rockspec_content)
 
     # Insert directly to bypass external HTTP validation in changeset
-    %Luxpkgs.Packages.Release{}
-    |> Ecto.Changeset.change(%{
-      version: version,
-      rockspec_path: "#{safe_name}-#{safe_version}.rockspec",
-      package_id: package.id,
-      download_count: 0,
-      yanked_at: attrs[:yanked_at],
-      metadata: attrs[:metadata] || %{}
-    })
-    |> Luxpkgs.Repo.insert!()
+    release =
+      %Luxpkgs.Packages.Release{}
+      |> Ecto.Changeset.change(%{
+        version: version,
+        rockspec_path: "#{safe_name}-#{safe_version}.rockspec",
+        package_id: package.id,
+        download_count: 0,
+        yanked_at: attrs[:yanked_at],
+        metadata: attrs[:metadata] || %{}
+      })
+      |> Luxpkgs.Repo.insert!()
+
+    Luxpkgs.Packages.sync_package_labels(package.id)
+    release
   end
 
   @doc """

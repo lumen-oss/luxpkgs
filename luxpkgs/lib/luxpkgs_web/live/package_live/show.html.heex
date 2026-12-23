@@ -64,7 +64,7 @@
               <% homepage = safe_url(@metadata["homepage"]) %>
               <% issues = safe_url(@metadata["issues_url"]) %>
               <% license = bounded_string(@metadata["license"], 80) %>
-              <% labels = labels(@metadata) %>
+              <% labels = labels(@package) %>
 
               <div
                 :if={homepage || issues || labels != []}
@@ -95,9 +95,14 @@
                 ></span>
                 <div :if={labels != []} class="flex flex-wrap items-center gap-2">
                   <.icon name={:tag} type={:outline} class="w-4 h-4 text-base-content/50" />
-                  <span :for={label <- labels} class="badge badge-soft badge-sm">
-                    {label}
-                  </span>
+                  <.link
+                    :for={label <- labels}
+                    patch={~p"/packages?search=label:#{label.slug}"}
+                    title={label.name}
+                    class={"badge badge-soft badge-sm package-label-link" <> if(label.kind == :ecosystem, do: " ecosystem-label", else: "")}
+                  >
+                    {label.display_name}
+                  </.link>
                 </div>
               </div>
             </div>
@@ -186,7 +191,13 @@
 
       <div class="page-container max-w-6xl py-6 lg:py-8">
         <section class="package-workspace" aria-label="Package details">
-          <div class="workspace-tabbar" role="tablist" aria-label="Package views">
+          <div
+            id="workspace-tabbar"
+            class="workspace-tabbar"
+            role="tablist"
+            aria-label="Package views"
+            phx-hook="ScrollActiveTab"
+          >
             <.link
               patch={
                 LuxpkgsWeb.PackageGraph.tab_path(@package.name, :overview, @selected_version)
@@ -230,6 +241,17 @@
                 <span :if={tab_count != nil} class="tab-count">{tab_count}</span>
               </.link>
             <% end %>
+            <.link
+              :if={@tab_counts.related > 0}
+              patch={LuxpkgsWeb.PackageGraph.tab_path(@package.name, :related, @selected_version)}
+              id="tab-related"
+              class="workspace-tab"
+              role="tab"
+              aria-selected={to_string(@tab == :related)}
+              aria-controls="panel-related"
+            >
+              Related <span class="tab-count">{@tab_counts.related}</span>
+            </.link>
           </div>
           <div
             :if={@tab == :overview}
@@ -351,6 +373,95 @@
                 </section>
               </aside>
             </div>
+          </div>
+          <div
+            :if={@tab == :related}
+            id="panel-related"
+            class="workspace-panel is-active"
+            role="tabpanel"
+            aria-labelledby="tab-related"
+          >
+            <section class="related-packages" aria-labelledby="related-packages-title">
+              <div class="related-packages-head">
+                <h2 class="section-title" id="related-packages-title">Related Packages</h2>
+              </div>
+
+              <section
+                :if={@related_packages.ecosystem != []}
+                class="related-group"
+                aria-labelledby="related-ecosystem-title"
+              >
+                <div class="related-group-head">
+                  <h3 class="related-group-title" id="related-ecosystem-title">
+                    In the same ecosystem
+                  </h3>
+                  <span class="related-count">
+                    {related_count_label(length(@related_packages.ecosystem))}
+                  </span>
+                </div>
+                <div class="related-grid">
+                  <.link
+                    :for={package <- @related_packages.ecosystem}
+                    navigate={~p"/package/#{package.name}"}
+                    class="related-card"
+                  >
+                    <span class="related-card-top">
+                      <span class="related-name">{package.name}</span>
+                      <.icon name={:arrow_up_right} type={:outline} class="related-arrow" />
+                    </span>
+                    <p :if={package.summary} class="related-summary">{package.summary}</p>
+                    <span :if={package.labels != []} class="related-labels">
+                      <span
+                        :for={label <- package.labels}
+                        class={
+                          "badge badge-soft badge-sm" <>
+                            if(label.kind == :ecosystem, do: " ecosystem-label", else: "")
+                        }
+                      >
+                        {label.name}
+                      </span>
+                    </span>
+                  </.link>
+                </div>
+              </section>
+
+              <section
+                :if={@related_packages.similar != []}
+                class="related-group"
+                aria-labelledby="related-similar-title"
+              >
+                <div class="related-group-head">
+                  <h3 class="related-group-title" id="related-similar-title">Similar packages</h3>
+                  <span class="related-count">
+                    {related_count_label(length(@related_packages.similar))}
+                  </span>
+                </div>
+                <div class="related-grid">
+                  <.link
+                    :for={package <- @related_packages.similar}
+                    navigate={~p"/package/#{package.name}"}
+                    class="related-card"
+                  >
+                    <span class="related-card-top">
+                      <span class="related-name">{package.name}</span>
+                      <.icon name={:arrow_up_right} type={:outline} class="related-arrow" />
+                    </span>
+                    <p :if={package.summary} class="related-summary">{package.summary}</p>
+                    <span :if={package.labels != []} class="related-labels">
+                      <span
+                        :for={label <- package.labels}
+                        class={
+                          "badge badge-soft badge-sm" <>
+                            if(label.kind == :ecosystem, do: " ecosystem-label", else: "")
+                        }
+                      >
+                        {label.name}
+                      </span>
+                    </span>
+                  </.link>
+                </div>
+              </section>
+            </section>
           </div>
           <div
             :if={@tab == :versions}

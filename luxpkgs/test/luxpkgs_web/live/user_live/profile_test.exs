@@ -75,11 +75,11 @@ defmodule LuxpkgsWeb.UserLive.ProfileTest do
 
       {:ok, _lv, html} = live(conn, ~p"/users/#{user.username}")
 
-      assert html =~ "Showing 12 of 13 packages"
+      assert html =~ "Showing 10 of 13 packages"
 
       {:ok, _lv, page2} = live(conn, ~p"/users/#{user.username}?page=2")
 
-      assert page2 =~ "Showing 1 of 13 packages"
+      assert page2 =~ "Showing 3 of 13 packages"
     end
 
     test "sorts packages by name", %{conn: conn} do

@@ -43,7 +43,7 @@ defmodule Luxpkgs.ManifestsRebuildTest do
     scope = user_scope_fixture()
     package = package_fixture(scope, %{name: "hook-release-pkg"})
     Manifests.rebuild()
-    stub_verifier(%{"lua" => ">= 5.1"})
+    stub_verifier(%{"lua" => ">= 5.1", "labels" => ["Web Framework"]})
     upload = upload_for("hook-release-pkg-1.0.0-1.rockspec", "return { }")
 
     assert {:ok, release} =
@@ -55,6 +55,9 @@ defmodule Luxpkgs.ManifestsRebuildTest do
 
     assert versions("manifest.json", package) == ["1.0.0-1"]
     assert versions("manifest-5.1.json", package) == ["1.0.0-1"]
+
+    package = Luxpkgs.Repo.preload(package, :labels)
+    assert Enum.map(package.labels, & &1.name) == ["Web Framework"]
 
     assert {:ok, yanked} = Packages.yank_release(scope, release)
     assert versions("manifest.json", package) == []

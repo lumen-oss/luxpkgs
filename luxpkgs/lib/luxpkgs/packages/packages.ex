@@ -13,6 +13,8 @@ defmodule Luxpkgs.Packages do
   alias Luxpkgs.Repo
 
   alias Luxpkgs.Packages.DependencyGraph
+  alias Luxpkgs.Packages.Label
+  alias Luxpkgs.Packages.Labels
   alias Luxpkgs.Packages.Package
   alias Luxpkgs.Accounts.Scope
 
@@ -52,6 +54,66 @@ defmodule Luxpkgs.Packages do
     |> Repo.aggregate(:count, :id)
   end
 
+  # We show at max 2 columns with 2 rows each. That's a sensible default. Modify later if needed.
+  @max_related_packages 4
+
+  @doc """
+  Returns visible active packages related to a package by shared label kind.
+  """
+  def related_packages(%Package{} = package) do
+    ecosystem = related_packages_by_kind(package, :ecosystem, [])
+    similar = related_packages_by_kind(package, :generic, Enum.map(ecosystem, & &1.id))
+    %{ecosystem: ecosystem, similar: similar}
+  end
+
+  defp related_packages_by_kind(%Package{id: package_id}, kind, excluded_ids) do
+    label_ids =
+      Repo.all(
+        from l in Label,
+          join: pl in "package_labels",
+          on: pl.label_id == l.id,
+          where: pl.package_id == ^package_id and l.kind == ^kind,
+          select: l.id
+      )
+
+    if label_ids == [] do
+      []
+    else
+      ranked_ids =
+        Package
+        |> visible()
+        |> where([p], p.id != ^package_id)
+        |> exclude_ids(excluded_ids)
+        |> join(:inner, [p], pl in "package_labels", on: pl.package_id == p.id)
+        |> where([_p, pl], pl.label_id in ^label_ids)
+        |> group_by([p], [p.id, p.name])
+        |> order_by([p, pl], desc: count(pl.label_id), asc: p.name)
+        |> limit(@max_related_packages)
+        |> select([p], p.id)
+        |> Repo.all()
+
+      packages_by_id =
+        Package
+        |> where([p], p.id in ^ranked_ids)
+        |> preload(labels: ^from(l in Label, where: l.id in ^label_ids))
+        |> Repo.all()
+        |> Map.new(&{&1.id, &1})
+
+      Enum.flat_map(ranked_ids, fn id ->
+        case packages_by_id[id] do
+          nil -> []
+          package -> [package]
+        end
+      end)
+    end
+  end
+
+  defp exclude_ids(query, []), do: query
+
+  defp exclude_ids(query, ids) do
+    where(query, [p], p.id not in ^ids)
+  end
+
   @doc """
   Returns a paginated list of packages using Flop.
 
@@ -60,12 +122,14 @@ defmodule Luxpkgs.Packages do
   """
   def list_packages_paginated(flop_params \\ %{}, opts \\ []) do
     query = if Keyword.get(opts, :include_hidden, false), do: Package, else: visible()
+    {author, labels, flop_params} = pop_package_filters(flop_params)
+    query = query |> filter_by_author(author) |> filter_by_labels(labels)
 
     if Map.get(flop_params, :order_by) == [:downloads] do
       list_packages_by_downloads(query, flop_params)
     else
       case query
-           |> preload(:releases)
+           |> preload([:releases, :user, :labels])
            |> Flop.validate_and_run(flop_params, for: Package) do
         {:ok, {packages, meta}} ->
           sorted_packages = Enum.map(packages, &sort_releases/1)
@@ -83,7 +147,7 @@ defmodule Luxpkgs.Packages do
     case Flop.validate_and_run(query, pagination_params, for: Package) do
       {:ok, {_packages, meta}} ->
         page = meta.current_page || 1
-        page_size = meta.page_size || 12
+        page_size = meta.page_size || 10
 
         packages =
           query
@@ -96,7 +160,7 @@ defmodule Luxpkgs.Packages do
           )
           |> limit(^page_size)
           |> offset(^((page - 1) * page_size))
-          |> preload(:releases)
+          |> preload([:releases, :user, :labels])
           |> Repo.all()
           |> Enum.map(&sort_releases/1)
 
@@ -107,6 +171,58 @@ defmodule Luxpkgs.Packages do
     end
   end
 
+  defp pop_package_filters(flop_params) do
+    filters = Map.get(flop_params, :filters) || []
+
+    {special_filters, remaining_filters} =
+      Enum.split_with(filters, &(Map.get(&1, :field) in [:author, :label]))
+
+    author =
+      Enum.find_value(special_filters, fn filter ->
+        if Map.get(filter, :field) == :author, do: Map.get(filter, :value)
+      end)
+
+    labels =
+      special_filters
+      |> Enum.filter(&(Map.get(&1, :field) == :label))
+      |> Enum.flat_map(&List.wrap(Map.get(&1, :value)))
+      |> Enum.filter(&is_binary/1)
+      |> Enum.uniq()
+
+    flop_params =
+      cond do
+        special_filters == [] -> flop_params
+        remaining_filters == [] -> Map.delete(flop_params, :filters)
+        true -> Map.put(flop_params, :filters, remaining_filters)
+      end
+
+    {author, labels, flop_params}
+  end
+
+  defp filter_by_author(query, nil), do: query
+
+  defp filter_by_author(query, author) when is_binary(author) do
+    user_ids = from u in User, where: u.username == ^author, select: u.id
+    where(query, [p], p.user_id in subquery(user_ids))
+  end
+
+  defp filter_by_labels(query, labels) do
+    Enum.reduce(labels, query, &filter_by_label(&2, &1))
+  end
+
+  defp filter_by_label(query, slug) when is_binary(slug) do
+    package_ids =
+      from pl in "package_labels",
+        join: l in Label,
+        on: l.id == pl.label_id,
+        where: l.slug == ^slug,
+        select: pl.package_id
+
+    where(query, [p], p.id in subquery(package_ids))
+  end
+
+  defp filter_by_label(query, _slug), do: query
+
   defp apply_download_filters(query, filters) do
     Enum.reduce(filters, query, fn
       %Flop.Filter{field: :user_id, op: :==, value: user_id}, query ->
@@ -114,7 +230,12 @@ defmodule Luxpkgs.Packages do
 
       %Flop.Filter{field: :search, op: :ilike, value: value}, query ->
         pattern = "%#{value}%"
-        where(query, [p], ilike(p.name, ^pattern) or ilike(p.summary, ^pattern))
+
+        where(
+          query,
+          [p],
+          ilike(p.name, ^pattern) or ilike(p.summary, ^pattern) or ilike(p.description, ^pattern)
+        )
 
       _filter, query ->
         query
@@ -798,6 +919,102 @@ defmodule Luxpkgs.Packages do
   end
 
   @doc """
+  Replaces a package's stored labels with the labels from its latest non-yanked release.
+  """
+  def sync_package_labels(%Package{id: package_id}), do: sync_package_labels(package_id)
+
+  def sync_package_labels(package_id) when is_integer(package_id) do
+    Repo.transaction(fn ->
+      entries = Labels.normalize(latest_active_release_metadata(package_id))
+      replace_package_labels(package_id, entries)
+    end)
+  end
+
+  defp latest_active_release_metadata(package_id) do
+    releases =
+      Repo.all(
+        from r in Release,
+          where: r.package_id == ^package_id and is_nil(r.yanked_at),
+          select: %{version: type(r.version, :string), metadata: r.metadata}
+      )
+
+    case releases |> Enum.sort(&release_before_or_equal?/2) |> List.last() do
+      nil -> nil
+      release -> label_metadata(release.metadata)
+    end
+  end
+
+  defp release_before_or_equal?(left, right) do
+    case {Version.parse(left.version), Version.parse(right.version)} do
+      {{:ok, left_version}, {:ok, right_version}} ->
+        Version.compare(left_version, right_version) != :gt
+
+      _ ->
+        Luxpkgs.Packages.DependencyConstraint.compare_versions(left.version, right.version) != :gt
+    end
+  end
+
+  defp label_metadata(metadata) when is_map(metadata) do
+    Map.get(metadata, "labels") || Map.get(metadata, :labels)
+  end
+
+  defp label_metadata(_), do: nil
+
+  defp replace_package_labels(package_id, entries) do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    if entries != [] do
+      rows =
+        Enum.map(entries, fn entry ->
+          Map.merge(entry, %{inserted_at: now, updated_at: now})
+        end)
+
+      Repo.insert_all(Label, rows,
+        on_conflict: {:replace, [:name, :kind, :updated_at]},
+        conflict_target: :slug
+      )
+    end
+
+    slugs = Enum.map(entries, & &1.slug)
+
+    labels =
+      if slugs == [] do
+        []
+      else
+        Repo.all(from l in Label, where: l.slug in ^slugs)
+      end
+
+    label_ids_by_slug = Map.new(labels, &{&1.slug, &1.id})
+
+    Repo.delete_all(from pl in "package_labels", where: pl.package_id == ^package_id)
+
+    package_label_rows =
+      entries
+      |> Enum.flat_map(fn entry ->
+        case label_ids_by_slug[entry.slug] do
+          nil ->
+            []
+
+          label_id ->
+            [
+              %{
+                package_id: package_id,
+                label_id: label_id,
+                inserted_at: now,
+                updated_at: now
+              }
+            ]
+        end
+      end)
+
+    if package_label_rows != [] do
+      Repo.insert_all("package_labels", package_label_rows)
+    end
+
+    labels
+  end
+
+  @doc """
   Returns the latest release version as a string, or nil.
   """
   def latest_version(%Package{} = package) do
@@ -901,6 +1118,9 @@ defmodule Luxpkgs.Packages do
 
         Multi.new()
         |> Multi.update(:release, Ecto.Changeset.change(release, yanked_at: yanked_at))
+        |> Multi.run(:labels, fn _repo, %{release: release} ->
+          sync_package_labels(release.package_id)
+        end)
         |> Multi.insert(:audit, Audit.changeset(attrs))
         |> Repo.transaction()
         |> case do
@@ -954,6 +1174,9 @@ defmodule Luxpkgs.Packages do
              |> Ecto.build_assoc(:releases)
              |> Release.changeset(%{attrs | "rockspec" => File.read!(Path.expand(rockspec.path))})
            )
+           |> Multi.run(:labels, fn _repo, %{release: release} ->
+             sync_package_labels(release.package_id)
+           end)
            |> Multi.run(:copy_rockspec, fn _repo, %{release: release} ->
              safe_package_name = Path.basename(package_name)
              safe_version = Path.basename(version)

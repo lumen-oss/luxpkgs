@@ -137,8 +137,238 @@ defmodule Luxpkgs.PackagesTest do
              ]
 
       assert meta.total_count == 3
-      assert meta.page_size == 12
+      assert meta.page_size == 10
       assert meta.total_pages == 1
+    end
+
+    test "list_packages_paginated/1 searches descriptions with default and download sorting" do
+      scope = user_scope_fixture()
+
+      match =
+        package_fixture(scope, %{
+          name: "described_pkg",
+          summary: "Plain",
+          description: "Has zanzibarterm inside"
+        })
+
+      package_fixture(scope, %{
+        name: "plain_pkg",
+        summary: "Plain",
+        description: "Nothing special"
+      })
+
+      filters = [%{field: :search, op: :ilike, value: "zanzibarterm"}]
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {[package], meta}} =
+                 Packages.list_packages_paginated(%{order_by: order_by, filters: filters})
+
+        assert package.id == match.id
+        assert meta.total_count == 1
+      end
+    end
+
+    test "list_packages_paginated/1 keeps pagination totals for description searches" do
+      scope = user_scope_fixture()
+
+      for i <- 1..13 do
+        package_fixture(scope, %{
+          name: "desc_page_#{i}",
+          summary: "Plain",
+          description: "Contains paginationterm in the description"
+        })
+      end
+
+      package_fixture(scope, %{name: "desc_page_other", summary: "Plain", description: "No match"})
+
+      filters = [%{field: :search, op: :ilike, value: "paginationterm"}]
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {first_page, meta}} =
+                 Packages.list_packages_paginated(%{order_by: order_by, filters: filters})
+
+        assert length(first_page) == 10
+        assert meta.total_count == 13
+        assert meta.total_pages == 2
+
+        assert {:ok, {second_page, second_meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: filters,
+                   page: 2
+                 })
+
+        assert length(second_page) == 3
+        assert second_meta.total_count == 13
+      end
+    end
+
+    test "list_packages_paginated/1 filters by author with both sort paths and search" do
+      alice = user_scope_fixture()
+      bob = user_scope_fixture()
+
+      matching =
+        package_fixture(alice, %{
+          name: "author_match",
+          summary: "needle",
+          description: "Plain"
+        })
+
+      plain =
+        package_fixture(alice, %{
+          name: "author_plain",
+          summary: "haystack",
+          description: "Plain"
+        })
+
+      package_fixture(bob, %{name: "other_author_match", summary: "needle", description: "Plain"})
+      author_filter = %{field: :author, op: :==, value: alice.user.username}
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {found, meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [author_filter]
+                 })
+
+        assert Enum.sort(Enum.map(found, & &1.id)) == Enum.sort([matching.id, plain.id])
+        assert meta.total_count == 2
+      end
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {[found], meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [author_filter, %{field: :search, op: :ilike, value: "needle"}]
+                 })
+
+        assert found.id == matching.id
+        assert meta.total_count == 1
+      end
+    end
+
+    test "list_packages_paginated/1 keeps pagination totals with an author filter" do
+      alice = user_scope_fixture()
+      bob = user_scope_fixture()
+
+      for i <- 1..13 do
+        package_fixture(alice, %{name: "author_page_#{i}"})
+      end
+
+      package_fixture(bob, %{name: "other_author_page"})
+      author_filter = %{field: :author, op: :==, value: alice.user.username}
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {first_page, meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [author_filter]
+                 })
+
+        assert length(first_page) == 10
+        assert meta.total_count == 13
+        assert meta.total_pages == 2
+
+        assert {:ok, {second_page, second_meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [author_filter],
+                   page: 2
+                 })
+
+        assert length(second_page) == 3
+        assert second_meta.total_count == 13
+      end
+    end
+
+    test "list_packages_paginated/1 filters by label with both sort paths and search" do
+      alice = user_scope_fixture()
+      bob = user_scope_fixture()
+
+      both =
+        package_fixture(alice, %{name: "label_both_pkg", summary: "needle"})
+
+      release_fixture(alice, both, metadata: %{"labels" => ["Web Framework", "Lua"]})
+
+      web_only = package_fixture(bob, %{name: "label_web_pkg", summary: "haystack"})
+
+      release_fixture(bob, web_only, metadata: %{"labels" => ["Web Framework"]})
+
+      lua_only = package_fixture(bob, %{name: "label_lua_pkg", summary: "needle"})
+      release_fixture(bob, lua_only, metadata: %{"labels" => ["Lua"]})
+
+      package_fixture(alice, %{name: "label_none_pkg"})
+
+      web_filter = %{field: :label, op: :==, value: "web-framework"}
+      lua_filter = %{field: :label, op: :==, value: "lua"}
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {found, meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [web_filter]
+                 })
+
+        assert Enum.sort(Enum.map(found, & &1.id)) == Enum.sort([both.id, web_only.id])
+        assert meta.total_count == 2
+
+        assert {:ok, {[only_both], single_meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [web_filter, lua_filter]
+                 })
+
+        assert only_both.id == both.id
+        assert single_meta.total_count == 1
+
+        assert {:ok, {[combined], combined_meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [
+                     web_filter,
+                     %{field: :author, op: :==, value: alice.user.username},
+                     %{field: :search, op: :ilike, value: "needle"}
+                   ]
+                 })
+
+        assert combined.id == both.id
+        assert combined_meta.total_count == 1
+      end
+    end
+
+    test "list_packages_paginated/1 keeps pagination totals with a label filter" do
+      scope = user_scope_fixture()
+
+      for i <- 1..13 do
+        package = package_fixture(scope, %{name: "label_page_#{i}"})
+        release_fixture(scope, package, metadata: %{"labels" => ["Paged", "Other"]})
+      end
+
+      other = package_fixture(scope, %{name: "other_label_page"})
+      release_fixture(scope, other, metadata: %{"labels" => ["Other"]})
+      label_filter = %{field: :label, op: :==, value: "paged"}
+
+      for order_by <- [[:inserted_at], [:downloads]] do
+        assert {:ok, {first_page, meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [label_filter]
+                 })
+
+        assert length(first_page) == 10
+        assert meta.total_count == 13
+        assert meta.total_pages == 2
+
+        assert {:ok, {second_page, second_meta}} =
+                 Packages.list_packages_paginated(%{
+                   order_by: order_by,
+                   filters: [label_filter],
+                   page: 2
+                 })
+
+        assert length(second_page) == 3
+        assert second_meta.total_count == 13
+      end
     end
   end
 
@@ -230,6 +460,244 @@ defmodule Luxpkgs.PackagesTest do
     end
   end
 
+  describe "package labels" do
+    import Luxpkgs.AccountsFixtures, only: [user_scope_fixture: 0]
+    import Luxpkgs.PackagesFixtures
+
+    test "stores normalized labels from the latest release" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      release_fixture(scope, package,
+        version: "1.0.0",
+        metadata: %{"labels" => [" Web Framework ", "web_framework", "JSON API"]}
+      )
+
+      assert label_names(package) == ["JSON API", "Web Framework"]
+    end
+
+    test "newer release replaces labels" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      release_fixture(scope, package,
+        version: "1.0.0",
+        metadata: %{"labels" => ["Web Framework"]}
+      )
+
+      release_fixture(scope, package,
+        version: "2.0.0",
+        metadata: %{"labels" => ["Database"]}
+      )
+
+      assert label_names(package) == ["Database"]
+    end
+
+    test "yanking latest release falls back to previous labels and unyanking restores them" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      release_fixture(scope, package,
+        version: "1.0.0",
+        metadata: %{"labels" => ["Web Framework"]}
+      )
+
+      latest =
+        release_fixture(scope, package,
+          version: "2.0.0",
+          metadata: %{"labels" => ["Database"]}
+        )
+
+      assert label_names(package) == ["Database"]
+
+      assert {:ok, yanked} = Packages.yank_release(scope, latest)
+      assert label_names(package) == ["Web Framework"]
+
+      assert {:ok, _unyanked} = Packages.unyank_release(scope, yanked)
+      assert label_names(package) == ["Database"]
+    end
+
+    test "release without labels clears stored labels" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      release_fixture(scope, package,
+        version: "1.0.0",
+        metadata: %{"labels" => ["Web Framework"]}
+      )
+
+      release_fixture(scope, package, version: "2.0.0", metadata: %{})
+
+      assert label_names(package) == []
+    end
+
+    test "syncs ecosystem label kinds and updates existing labels" do
+      scope = user_scope_fixture()
+      package = package_fixture(scope)
+
+      release_fixture(scope, package,
+        metadata: %{"labels" => ["ecosystem:neorg", "notes", "ecosystem:"]}
+      )
+
+      labels =
+        package
+        |> Luxpkgs.Repo.preload(:labels)
+        |> Map.fetch!(:labels)
+        |> Map.new(&{&1.slug, &1})
+
+      assert %{kind: :ecosystem, name: "ecosystem:neorg"} = labels["ecosystem-neorg"]
+      assert %{kind: :generic, name: "notes"} = labels["notes"]
+      assert map_size(labels) == 2
+
+      Luxpkgs.Repo.update_all(
+        Ecto.Query.from(l in Luxpkgs.Packages.Label, where: l.slug == "ecosystem-neorg"),
+        set: [kind: :generic]
+      )
+
+      {:ok, _labels} = Packages.sync_package_labels(package)
+
+      assert Luxpkgs.Repo.get_by!(Luxpkgs.Packages.Label, slug: "ecosystem-neorg").kind ==
+               :ecosystem
+    end
+
+    test "filters packages by ecosystem label slug" do
+      scope = user_scope_fixture()
+      ecosystem = package_fixture(scope, %{name: "ecosystem_pkg"})
+      generic = package_fixture(scope, %{name: "generic_pkg"})
+
+      release_fixture(scope, ecosystem, metadata: %{"labels" => ["ecosystem:neorg"]})
+      release_fixture(scope, generic, metadata: %{"labels" => ["neorg"]})
+
+      assert {:ok, {packages, meta}} =
+               Packages.list_packages_paginated(%{
+                 filters: [%{field: :label, op: :==, value: "ecosystem-neorg"}]
+               })
+
+      assert Enum.map(packages, & &1.id) == [ecosystem.id]
+      assert meta.total_count == 1
+    end
+
+    test "related_packages/1 ranks by shared label count and name and separates kinds" do
+      scope = user_scope_fixture()
+      current = package_fixture(scope, %{name: "rel-current"})
+
+      release_fixture(scope, current,
+        metadata: %{
+          "labels" => ["ecosystem:neorg", "ecosystem:luasql", "Web", "Notes"]
+        }
+      )
+
+      eco_both_b = package_fixture(scope, %{name: "rel-eco-both-b"})
+
+      release_fixture(scope, eco_both_b,
+        metadata: %{"labels" => ["ecosystem:neorg", "ecosystem:luasql"]}
+      )
+
+      eco_both_a = package_fixture(scope, %{name: "rel-eco-both-a"})
+
+      release_fixture(scope, eco_both_a,
+        metadata: %{"labels" => ["ecosystem:luasql", "ecosystem:neorg", "Other"]}
+      )
+
+      eco_one = package_fixture(scope, %{name: "rel-eco-one"})
+
+      release_fixture(scope, eco_one, metadata: %{"labels" => ["ecosystem:neorg", "Web"]})
+
+      eco_none = package_fixture(scope, %{name: "rel-eco-none"})
+      release_fixture(scope, eco_none, metadata: %{"labels" => ["ecosystem:other"]})
+
+      overlap = package_fixture(scope, %{name: "rel-overlap"})
+
+      release_fixture(scope, overlap,
+        metadata: %{"labels" => ["ecosystem:neorg", "Web", "Notes"]}
+      )
+
+      eco_hidden = package_fixture(scope, %{name: "rel-eco-hidden"})
+
+      release_fixture(scope, eco_hidden,
+        metadata: %{"labels" => ["ecosystem:neorg", "ecosystem:luasql"]}
+      )
+
+      set_status!(eco_hidden, :hidden)
+
+      sim_two_b = package_fixture(scope, %{name: "rel-sim-two-b"})
+      release_fixture(scope, sim_two_b, metadata: %{"labels" => ["Web", "Notes"]})
+
+      sim_two_a = package_fixture(scope, %{name: "rel-sim-two-a"})
+
+      release_fixture(scope, sim_two_a, metadata: %{"labels" => ["Notes", "Web", "Other"]})
+
+      sim_one = package_fixture(scope, %{name: "rel-sim-one"})
+      release_fixture(scope, sim_one, metadata: %{"labels" => ["Web"]})
+
+      sim_hidden = package_fixture(scope, %{name: "rel-sim-hidden"})
+      release_fixture(scope, sim_hidden, metadata: %{"labels" => ["Web", "Notes"]})
+      set_status!(sim_hidden, :hidden)
+
+      related = Packages.related_packages(current)
+
+      assert Enum.map(related.ecosystem, & &1.name) == [
+               "rel-eco-both-a",
+               "rel-eco-both-b",
+               "rel-eco-one",
+               "rel-overlap"
+             ]
+
+      assert Enum.map(related.similar, & &1.name) == [
+               "rel-sim-two-a",
+               "rel-sim-two-b",
+               "rel-sim-one"
+             ]
+
+      refute Enum.any?(related.ecosystem, &(&1.id == eco_hidden.id))
+      refute Enum.any?(related.similar, &(&1.id == sim_hidden.id))
+      refute Enum.any?(related.similar, &(&1.id == overlap.id))
+      refute Enum.any?(related.similar, &(&1.id == eco_one.id))
+
+      shared_eco = Enum.find(related.ecosystem, &(&1.id == eco_both_a.id))
+
+      assert Enum.map(shared_eco.labels, & &1.name) |> Enum.sort() ==
+               ["ecosystem:luasql", "ecosystem:neorg"]
+
+      shared_similar = Enum.find(related.similar, &(&1.id == sim_two_a.id))
+      assert Enum.map(shared_similar.labels, & &1.name) |> Enum.sort() == ["Notes", "Web"]
+    end
+
+    test "related_packages/1 handles empty labels and caps each section at four" do
+      scope = user_scope_fixture()
+      no_labels = package_fixture(scope, %{name: "rel-no-labels"})
+      assert Packages.related_packages(no_labels) == %{ecosystem: [], similar: []}
+
+      generic_current = package_fixture(scope, %{name: "rel-generic-current"})
+      release_fixture(scope, generic_current, metadata: %{"labels" => ["Shared"]})
+
+      for i <- 1..7 do
+        package = package_fixture(scope, %{name: "rel-generic-#{i}"})
+        release_fixture(scope, package, metadata: %{"labels" => ["Shared"]})
+      end
+
+      generic_related = Packages.related_packages(generic_current)
+      assert generic_related.ecosystem == []
+
+      assert Enum.map(generic_related.similar, & &1.name) ==
+               Enum.map(1..4, &"rel-generic-#{&1}")
+
+      ecosystem_current = package_fixture(scope, %{name: "rel-eco-current"})
+      release_fixture(scope, ecosystem_current, metadata: %{"labels" => ["ecosystem:Group"]})
+
+      for i <- 1..7 do
+        package = package_fixture(scope, %{name: "rel-eco-#{i}"})
+        release_fixture(scope, package, metadata: %{"labels" => ["ecosystem:Group"]})
+      end
+
+      ecosystem_related = Packages.related_packages(ecosystem_current)
+      assert ecosystem_related.similar == []
+
+      assert Enum.map(ecosystem_related.ecosystem, & &1.name) ==
+               Enum.map(1..4, &"rel-eco-#{&1}")
+    end
+  end
+
   alias Luxpkgs.Repo
 
   defp set_status!(package, status) do
@@ -242,6 +710,14 @@ defmodule Luxpkgs.PackagesTest do
     package
     |> Ecto.Changeset.change(featured_at: datetime)
     |> Repo.update!()
+  end
+
+  defp label_names(package) do
+    package
+    |> Repo.preload(:labels)
+    |> Map.fetch!(:labels)
+    |> Enum.map(& &1.name)
+    |> Enum.sort()
   end
 
   describe "visibility" do

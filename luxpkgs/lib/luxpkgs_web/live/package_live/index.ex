@@ -1,8 +1,9 @@
 defmodule LuxpkgsWeb.PackageLive.Index do
   alias Luxpkgs.Packages
+  alias Luxpkgs.Packages.Labels
   use LuxpkgsWeb, :live_view
 
-  import LuxpkgsWeb.PackageBox
+  import LuxpkgsWeb.PackageResults
 
   def mount(_params, _session, socket) do
     {:ok, socket}
@@ -38,7 +39,14 @@ defmodule LuxpkgsWeb.PackageLive.Index do
     |> assign(:packages, packages)
     |> assign(:meta, meta)
     |> assign(:params, params)
+    |> assign(:filtered, filtered?(params))
     |> assign(:catalog_count, catalog_count)
+    |> assign(:related_search, related_search(params, packages))
+  end
+
+  defp filtered?(params) do
+    value = params["search"]
+    is_binary(value) and value != ""
   end
 
   defp available_package_count(0), do: "No packages have been published yet."
@@ -49,16 +57,11 @@ defmodule LuxpkgsWeb.PackageLive.Index do
   defp convert_to_flop_params(params) do
     flop_params = %{}
 
-    # Handle search
+    # Handle filters
     flop_params =
-      case params["search"] do
-        search when is_binary(search) and search != "" ->
-          Map.put(flop_params, :filters, [
-            %{field: :search, op: :ilike, value: search}
-          ])
-
-        _ ->
-          flop_params
+      case build_filters(params) do
+        [] -> flop_params
+        filters -> Map.put(flop_params, :filters, filters)
       end
 
     # Handle sorting
@@ -89,5 +92,116 @@ defmodule LuxpkgsWeb.PackageLive.Index do
       end
 
     flop_params
+  end
+
+  defp build_filters(params) do
+    %{search: search, author: author, labels: labels} = parse_search_query(params["search"])
+
+    search_filters =
+      if search != "", do: [%{field: :search, op: :ilike, value: search}], else: []
+
+    author_filters =
+      if author, do: [%{field: :author, op: :==, value: author}], else: []
+
+    label_filters = Enum.map(labels, &%{field: :label, op: :==, value: &1})
+
+    search_filters ++ author_filters ++ label_filters
+  end
+
+  defp parse_search_query(search) when is_binary(search) do
+    {terms, author, labels} =
+      search
+      |> String.split(~r/\s+/u, trim: true)
+      |> Enum.reduce({[], nil, []}, fn token, {terms, author, labels} ->
+        case String.split(token, ":", parts: 2) do
+          [key, value] when value != "" ->
+            case String.downcase(key) do
+              "author" ->
+                {terms, value, labels}
+
+              "label" ->
+                case Labels.slugify(value) do
+                  "" -> {[token | terms], author, labels}
+                  slug -> {terms, author, [slug | labels]}
+                end
+
+              _ ->
+                {[token | terms], author, labels}
+            end
+
+          _ ->
+            {[token | terms], author, labels}
+        end
+      end)
+
+    %{
+      search: terms |> Enum.reverse() |> Enum.join(" "),
+      author: author,
+      labels: labels |> Enum.reverse() |> Enum.uniq()
+    }
+  end
+
+  defp parse_search_query(_search), do: %{search: "", author: nil, labels: []}
+
+  defp related_search(params, packages) do
+    %{search: search, author: author, labels: labels} = parse_search_query(params["search"])
+
+    if search != "" and is_nil(author) and labels == [] do
+      case Packages.get_package(search) do
+        nil ->
+          nil
+
+        package ->
+          related = Packages.related_packages(package)
+          exclude_ids = MapSet.new(packages, & &1.id)
+          cards = related_search_cards(related, exclude_ids)
+
+          if cards == [], do: nil, else: %{package: package, cards: cards}
+      end
+    end
+  end
+
+  defp related_search_cards(related, exclude_ids) do
+    ecosystem =
+      related.ecosystem
+      |> Enum.reject(&MapSet.member?(exclude_ids, &1.id))
+      |> Enum.map(&{&1, :ecosystem, "Same ecosystem"})
+
+    similar =
+      related.similar
+      |> Enum.reject(&MapSet.member?(exclude_ids, &1.id))
+      |> Enum.map(&{&1, :similar, "Similar purpose"})
+
+    take_ecosystem = Enum.take(ecosystem, 3)
+    take_similar = Enum.take(similar, 3)
+    remaining = 6 - length(take_ecosystem) - length(take_similar)
+
+    extra_ecosystem =
+      ecosystem
+      |> Enum.drop(length(take_ecosystem))
+      |> Enum.take(remaining)
+
+    remaining = remaining - length(extra_ecosystem)
+
+    extra_similar =
+      similar
+      |> Enum.drop(length(take_similar))
+      |> Enum.take(remaining)
+
+    cards = take_ecosystem ++ extra_ecosystem ++ take_similar ++ extra_similar
+
+    packages =
+      cards
+      |> Enum.map(fn {package, _kind, _label} -> package end)
+      |> Luxpkgs.Repo.preload(:releases)
+      |> Map.new(&{&1.id, &1})
+
+    Enum.map(cards, fn {package, signal_kind, signal_label} ->
+      %{
+        package: Map.fetch!(packages, package.id),
+        signal_kind: signal_kind,
+        signal_label: signal_label
+      }
+    end)
   end
 end

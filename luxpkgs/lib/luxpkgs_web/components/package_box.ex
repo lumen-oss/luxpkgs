@@ -3,62 +3,6 @@ defmodule LuxpkgsWeb.PackageBox do
 
   alias Luxpkgs.Packages
 
-  attr :name, :string, required: true
-  attr :description, :string, default: ""
-  attr :version, :string
-  attr :download_count, :integer, default: 0
-  attr :status, :atom, default: :active
-  attr :released_at, :any, default: nil
-  attr :featured, :boolean, default: false
-
-  def package(assigns) do
-    ~H"""
-    <.link
-      navigate={~p"/package/#{@name}"}
-      class="group h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-    >
-      <div class="h-full flex flex-col bg-base-100 border border-base-300 rounded-box hover:border-primary/40 transition-colors duration-200 p-6">
-        <div class="space-y-4">
-          <div class="flex items-start justify-between">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-lg font-semibold text-base-content group-hover:text-primary transition-colors">
-                {@name}
-              </h2>
-              <span :if={@featured} class="badge badge-primary badge-sm gap-1">
-                <.icon name={:star} type={:outline} class="w-3 h-3" /> Featured
-              </span>
-              <span :if={@status == :hidden} class="badge badge-warning badge-sm">Hidden</span>
-              <span :if={@status == :removed} class="badge badge-error badge-sm">Removed</span>
-            </div>
-            <div class="bg-primary/10 text-primary border border-primary/20 px-2 py-1 text-xs font-mono">
-              {if @version, do: "v#{@version}", else: "—"}
-            </div>
-          </div>
-
-          <p class="flex-1 text-base-content/70 text-sm leading-relaxed min-h-12 line-clamp-2">
-            {if @description != "", do: @description, else: "No description available"}
-          </p>
-
-          <div class="pt-3 border-t border-base-300 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-base-content/70">
-            <div class="flex items-center space-x-2">
-              <.icon name={:download} type={:outline} class="w-3 h-3" />
-              <span>{format_count(@download_count)} downloads</span>
-            </div>
-            <div :if={@released_at} class="flex items-center space-x-1.5">
-              <.icon name={:clock} type={:outline} class="w-3 h-3" />
-              <span>{format_date(@released_at)}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </.link>
-    """
-  end
-
-  defp format_date(nil), do: "-"
-  defp format_date(%DateTime{} = date), do: Calendar.strftime(date, "%b %d, %Y")
-  defp format_date(%NaiveDateTime{} = date), do: Calendar.strftime(date, "%b %d, %Y")
-
   attr :packages, :list, required: true
   attr :new_packages, :list, default: []
   attr :featured, :list, default: []

@@ -220,6 +220,9 @@ defmodule LuxpkgsWeb.LuaRocksApiController do
           {:error, changeset} -> {:error, changeset}
         end
       end)
+      |> Multi.run(:labels, fn _repo, %{release: release} ->
+        Packages.sync_package_labels(release.package_id)
+      end)
       |> Luxpkgs.Repo.transaction()
 
     case result do
