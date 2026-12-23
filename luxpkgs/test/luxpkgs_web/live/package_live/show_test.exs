@@ -93,7 +93,7 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     release = release_fixture(scope, package)
     release_id = release.id
 
-    {:ok, lv, html} = live(conn, ~p"/package/#{package.name}")
+    {:ok, lv, html} = live(conn, ~p"/package/#{package.name}?tab=versions")
     assert html =~ "Yank"
 
     lv
@@ -110,7 +110,7 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     refute Repo.get!(Luxpkgs.Packages.Release, release_id).yanked_at
   end
 
-  test "yanked releases are marked and skipped as the latest version", %{conn: conn} do
+  test "yanked releases are skipped as the latest version", %{conn: conn} do
     %{conn: conn, user: user} = register_and_log_in_user(%{conn: conn})
     scope = user_scope_fixture(user)
     package = package_fixture(scope)
@@ -122,10 +122,20 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     )
 
     {:ok, _lv, html} = live(conn, ~p"/package/#{package.name}")
-
     assert html =~ "v1.0.0"
-    assert html =~ "Yanked"
-    refute html =~ "v2.0.0</a>"
+    refute html =~ "v2.0.0"
+
+    {:ok, versions_lv, _html} = live(conn, ~p"/package/#{package.name}?tab=versions")
+
+    assert has_element?(
+             versions_lv,
+             "a[role='tab'][aria-selected='true'][href='/package/#{package.name}?tab=versions']"
+           )
+
+    assert has_element?(versions_lv, ".is-latest .version-number", "v1.0.0")
+    assert has_element?(versions_lv, ".is-latest .badge", "Latest")
+    assert has_element?(versions_lv, ".is-yanked-row .version-number", "v2.0.0")
+    assert has_element?(versions_lv, ".is-yanked-row .badge", "Yanked")
   end
 
   test "anonymous visitors are prompted to sign in to report", %{conn: conn} do
@@ -232,7 +242,7 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     assert html =~ ">Updated<"
     refute html =~ ">Created<"
     refute html =~ ">Package Name<"
-    assert has_element?(lv, "h3", "Package Overview")
+    assert has_element?(lv, "h3", "Details")
   end
 
   test "hides missing metadata rows and omits the builtin build type", %{conn: conn} do
@@ -325,7 +335,7 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     refute has_element?(lv, "#package-links")
   end
 
-  test "lists runtime and system dependencies from metadata", %{conn: conn} do
+  test "lists system requirements from metadata", %{conn: conn} do
     scope = user_scope_fixture()
     package = package_fixture(scope)
 
@@ -343,55 +353,36 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
 
     {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
 
-    assert has_element?(lv, "#package-dependencies")
-
-    assert has_element?(
-             lv,
-             ~s{#package-dependencies [data-role="runtime-dependencies"] li},
-             "penlight >= 1.9"
-           )
-
-    refute has_element?(
-             lv,
-             ~s{#package-dependencies [data-role="runtime-dependencies"] li},
-             "lua >= 5.1"
-           )
-
-    assert has_element?(
-             lv,
-             ~s{#package-dependencies [data-role="system-dependencies"] li},
-             "OPENSSL"
-           )
-
-    assert has_element?(
-             lv,
-             ~s{#package-dependencies [data-role="system-dependencies"] li},
-             "openssl/ssl.h, ssl"
-           )
+    assert has_element?(lv, "#system-requirements")
+    refute has_element?(lv, "#system-requirements li", "penlight >= 1.9")
+    refute has_element?(lv, "#system-requirements li", "lua >= 5.1")
+    assert has_element?(lv, "#system-requirements li", "OPENSSL")
+    assert has_element?(lv, "#system-requirements li", "openssl/ssl.h, ssl")
+    assert has_element?(lv, "#system-requirements li", "ZLIB")
+    assert has_element?(lv, "#system-requirements li", "BROKEN")
   end
 
-  test "caps runtime dependencies and reports the remainder", %{conn: conn} do
+  test "caps system requirements to ten entries", %{conn: conn} do
     scope = user_scope_fixture()
     package = package_fixture(scope)
-    dependencies = for i <- 1..25, do: "dep-#{i} >= 1.0"
+    external_dependencies = for i <- 1..15, do: %{"name" => "lib-#{i}"}
 
-    release_fixture(scope, package, metadata: %{"dependencies" => dependencies})
+    release_fixture(scope, package, metadata: %{"external_dependencies" => external_dependencies})
 
     {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
 
-    assert has_element?(lv, "#package-dependencies li", "dep-20 >= 1.0")
-    refute has_element?(lv, "#package-dependencies li", "dep-21 >= 1.0")
-    assert has_element?(lv, "#package-dependencies", "and 5 more")
+    assert has_element?(lv, "#system-requirements li", "lib-10")
+    refute has_element?(lv, "#system-requirements li", "lib-11")
   end
 
-  test "hides the dependencies card when there is no dependency metadata", %{conn: conn} do
+  test "hides system requirements when metadata is absent", %{conn: conn} do
     scope = user_scope_fixture()
     package = package_fixture(scope)
     release_fixture(scope, package, metadata: %{})
 
     {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
 
-    refute has_element?(lv, "#package-dependencies")
+    refute has_element?(lv, "#system-requirements")
   end
 
   test "caps long metadata values and platform lists", %{conn: conn} do
@@ -400,7 +391,6 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     long_license = String.duplicate("L", 200)
     long_lua = String.duplicate("l", 200)
     long_build = String.duplicate("b", 200)
-    long_dependency = String.duplicate("d", 200)
     long_system_dependency = String.duplicate("s", 200)
     platforms = for i <- 1..20, do: "platform-#{i}"
 
@@ -410,7 +400,6 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
         "lua" => long_lua,
         "build_type" => long_build,
         "platforms" => platforms,
-        "dependencies" => [long_dependency],
         "external_dependencies" => [%{"name" => long_system_dependency}]
       }
     )
@@ -420,10 +409,8 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     assert html =~ String.slice(long_license, 0, 77) <> "..."
     assert html =~ String.slice(long_lua, 0, 77) <> "..."
     assert html =~ String.slice(long_build, 0, 77) <> "..."
-    assert html =~ String.slice(long_dependency, 0, 117) <> "..."
     assert html =~ String.slice(long_system_dependency, 0, 77) <> "..."
     refute html =~ long_license
-    refute html =~ long_dependency
     assert html =~ "platform-8"
     refute html =~ "platform-9"
   end
@@ -495,14 +482,28 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     refute has_element?(lv, "h2", "Description")
   end
 
-  test "shows an empty state when the package has no releases", %{conn: conn} do
+  test "shows an empty overview when the package has no releases", %{conn: conn} do
     scope = user_scope_fixture()
     package = package_fixture(scope)
 
     {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
 
-    assert has_element?(lv, "h2", "Versions")
+    assert has_element?(lv, "h3", "Details")
+    assert has_element?(lv, "dd", "-")
+    assert has_element?(lv, "dt", "Total versions")
+    assert has_element?(lv, "dd", "0")
+    refute has_element?(lv, "h2", "Versions")
+  end
+
+  test "shows an empty versions state when the package has no releases", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=versions")
+
+    assert has_element?(lv, "#panel-versions")
     assert render(lv) =~ "No releases yet."
+    refute has_element?(lv, ".versions-table")
   end
 
   test "flashes a confirmation after copying a command", %{conn: conn} do
@@ -527,7 +528,8 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
     create_graph_release(scope, package, "1.0.0", ["#{dependency.name} >= 1.0"])
 
     {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
-    assert has_element?(lv, "div.tabs.tabs-lift[role='tablist']")
+    assert has_element?(lv, ".package-workspace .workspace-tabbar[role='tablist']")
+    assert has_element?(lv, "a[role='tab'][href='/package/#{package.name}?tab=versions']")
 
     assert has_element?(
              lv,
@@ -632,6 +634,80 @@ defmodule LuxpkgsWeb.PackageLive.ShowTest do
 
     assert render(no_release_lv) =~ "No active releases"
     assert render(no_release_lv) =~ "This package has no active releases to graph."
+  end
+
+  test "shows counts on package tabs", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+    dependency = package_fixture(scope)
+    dependent = package_fixture(scope)
+    create_graph_release(scope, dependency, "1.0.0")
+    create_graph_release(scope, dependent, "1.0.0", ["#{package.name} >= 1.0.0"])
+    create_graph_release(scope, package, "1.0.0", ["#{dependency.name} >= 1.0.0"])
+
+    release_fixture(scope, package,
+      version: "2.0.0",
+      yanked_at: DateTime.utc_now() |> DateTime.truncate(:second)
+    )
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}")
+
+    assert has_element?(lv, "#tab-versions .tab-count", "2")
+    assert has_element?(lv, "#tab-dependencies .tab-count", "1")
+    assert has_element?(lv, "#tab-dependents .tab-count", "1")
+  end
+
+  test "tab counts follow the selected graph version", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope)
+    dependency_a = package_fixture(scope)
+    dependency_b = package_fixture(scope)
+    dependent = package_fixture(scope)
+    create_graph_release(scope, dependency_a, "1.0.0")
+    create_graph_release(scope, dependency_b, "1.0.0")
+    create_graph_release(scope, dependent, "1.0.0", ["#{package.name} >= 2.0.0"])
+
+    create_graph_release(scope, package, "1.0.0", [
+      "#{dependency_a.name} >= 1.0.0",
+      "missing-dep >= 1.0.0"
+    ])
+
+    create_graph_release(scope, package, "2.0.0", ["#{dependency_b.name} >= 1.0.0"])
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=dependencies")
+
+    assert has_element?(lv, "#tab-versions .tab-count", "2")
+    assert has_element?(lv, "#tab-dependencies .tab-count", "1")
+    assert has_element?(lv, "#tab-dependents .tab-count", "1")
+
+    lv
+    |> form("#package-graph-controls-dependencies", %{"version" => "1.0.0"})
+    |> render_change()
+
+    assert_patch(lv, ~p"/package/#{package.name}?tab=dependencies&version=1.0.0")
+    assert has_element?(lv, "#tab-dependencies .tab-count", "2")
+    assert has_element?(lv, "#tab-dependents .tab-count", "0")
+  end
+
+  test "tab counts update after yanking the latest release", %{conn: conn} do
+    %{conn: conn, user: user} = register_and_log_in_user(%{conn: conn})
+    scope = user_scope_fixture(user)
+    package = package_fixture(scope)
+    create_graph_release(scope, package, "1.0.0", ["dep >= 1.0"])
+    latest = create_graph_release(scope, package, "2.0.0", ["dep >= 1.0", "other >= 1.0"])
+
+    {:ok, lv, _html} = live(conn, ~p"/package/#{package.name}?tab=versions")
+
+    assert has_element?(lv, "#tab-versions .tab-count", "2")
+    assert has_element?(lv, "#tab-dependencies .tab-count", "2")
+    assert has_element?(lv, "#tab-dependents .tab-count", "0")
+
+    render_click(lv, "yank_release", %{"id" => to_string(latest.id)})
+    assert has_element?(lv, "#tab-versions .tab-count", "2")
+    assert has_element?(lv, "#tab-dependencies .tab-count", "1")
+
+    render_click(lv, "unyank_release", %{"id" => to_string(latest.id)})
+    assert has_element?(lv, "#tab-dependencies .tab-count", "2")
   end
 
   defp create_graph_release(scope, package, version, runtime \\ [], build \\ []) do
