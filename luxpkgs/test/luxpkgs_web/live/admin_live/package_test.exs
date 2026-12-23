@@ -275,7 +275,8 @@ defmodule LuxpkgsWeb.AdminLive.PackageTest do
       |> element("form#transfer-package-form")
       |> render_submit(%{"owner_id" => to_string(new_owner.id)})
 
-    assert html =~ "Ownership transferred to #{new_owner.username}."
+    assert html =~ "Ownership transferred"
+    assert html =~ "The package now belongs to #{new_owner.username}."
     assert Repo.get!(Package, orphaned.id).user_id == new_owner.id
     refute has_element?(lv, "#transfer-package")
 

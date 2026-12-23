@@ -83,7 +83,7 @@ defmodule LuxpkgsWeb.AdminLive.Package do
         {:ok, _package} ->
           {:noreply,
            socket
-           |> put_flash(:info, "Package updated.")
+           |> put_flash(:success, "Package updated|Changes saved.")
            |> reload_package()}
 
         {:error, :insufficient_permissions} ->
@@ -138,7 +138,10 @@ defmodule LuxpkgsWeb.AdminLive.Package do
           {:ok, _package} ->
             {:noreply,
              socket
-             |> put_flash(:info, "Ownership transferred to #{target.username}.")
+             |> put_flash(
+               :success,
+               "Ownership transferred|The package now belongs to #{target.username}."
+             )
              |> assign(:owner_search, "")
              |> assign(:owner_results, [])
              |> assign(:selected_owner_id, nil)

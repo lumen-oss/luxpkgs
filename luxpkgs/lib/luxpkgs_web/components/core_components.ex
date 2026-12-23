@@ -35,6 +35,11 @@ defmodule LuxpkgsWeb.CoreComponents do
   @doc """
   Renders flash notices.
 
+  A flash value can start with a title followed by a pipe, for example
+  `"Package hidden|busted-25 is hidden from the index."`. When no title is
+  present, the toast falls back to the default for its kind. An explicit
+  `title` attribute takes precedence.
+
   ## Examples
 
       <.flash kind={:info} flash={@flash} />
@@ -43,7 +48,11 @@ defmodule LuxpkgsWeb.CoreComponents do
   attr :id, :string, doc: "the optional id of flash container"
   attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
   attr :title, :string, default: nil
-  attr :kind, :atom, values: [:info, :error], doc: "used for styling and flash lookup"
+
+  attr :kind, :atom,
+    values: [:info, :success, :warning, :error],
+    doc: "used for styling and flash lookup"
+
   attr :rest, :global, doc: "the arbitrary HTML attributes to add to the flash container"
 
   slot :inner_block, doc: "the optional inner block that renders the flash message"
@@ -52,38 +61,108 @@ defmodule LuxpkgsWeb.CoreComponents do
     assigns = assign_new(assigns, :id, fn -> "flash-#{assigns.kind}" end)
 
     ~H"""
-    <div
+    <.toast
       :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
       id={@id}
       phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
-      role="alert"
-      class="toast toast-top toast-end z-50 mt-20.5 md:mt-22.5"
+      kind={@kind}
+      icon={flash_icon(@kind)}
+      title={flash_title(@title, msg, @kind)}
+      message={flash_message(@title, msg)}
+      role={flash_role(@kind)}
+      drain={@kind in [:info, :success]}
+      clickable
+      {@rest}
+    />
+    """
+  end
+
+  attr :id, :string, default: nil
+  attr :kind, :atom, values: [:info, :success, :warning, :error, :primary], required: true
+  attr :icon, :atom, required: true
+  attr :title, :string, required: true
+  attr :message, :any, required: true
+  attr :role, :string, default: "status"
+  attr :drain, :boolean, default: false
+  attr :clickable, :boolean, default: false
+  attr :close_click, :string, default: nil
+  attr :rest, :global
+  slot :actions
+
+  def toast(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      class={[
+        "w-[330px] max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-3 text-left shadow-[0_8px_22px_rgba(0,0,0,.25)]",
+        @clickable && "cursor-pointer"
+      ]}
       {@rest}
     >
-      <div class={[
-        "alert w-80 sm:w-96 max-w-80 sm:max-w-96 text-wrap",
-        @kind == :info && "alert-info",
-        @kind == :error && "alert-error"
-      ]}>
-        <.icon :if={@kind == :info} name={:info_circle} type={:filled} class="size-5 shrink-0" />
-        <.icon
-          :if={@kind == :error}
-          name={:exclamation_circle}
-          type={:filled}
-          class="size-5 shrink-0"
-        />
-        <div>
-          <p :if={@title} class="font-semibold">{@title}</p>
-          <p>{msg}</p>
+      <div class="flex items-start gap-2.5">
+        <div
+          class={["flash-ring", @drain && "flash-ring--drain"]}
+          style={"--flash-tint: var(--color-#{@kind})"}
+        >
+          <div class="flash-ring__inner">
+            <.icon name={@icon} type={:outline} class="size-4 text-[var(--flash-tint)]" />
+          </div>
         </div>
-        <div class="flex-1" />
-        <button type="button" class="group self-start cursor-pointer" aria-label={gettext("close")}>
-          <.icon name={:x} type={:outline} class="size-5 opacity-60 group-hover:opacity-100" />
+
+        <div class="min-w-0 flex-1 pt-0.5" role={@role} aria-atomic="true">
+          <p class="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--flash-tint)]">
+            {@title}
+          </p>
+          <p class="mt-1 text-[13px] leading-[1.35] text-base-content">
+            {@message}
+          </p>
+          {render_slot(@actions)}
+        </div>
+
+        <button
+          type="button"
+          phx-click={@close_click}
+          class="mt-0.5 grid size-6 shrink-0 cursor-pointer place-items-center rounded text-base-content/50 transition-colors hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          aria-label={gettext("Dismiss")}
+        >
+          <.icon name={:x} type={:outline} class="size-3.5" />
         </button>
       </div>
     </div>
     """
   end
+
+  defp flash_icon(:info), do: :info_circle
+  defp flash_icon(:success), do: :circle_check
+  defp flash_icon(:warning), do: :alert_triangle
+  defp flash_icon(:error), do: :alert_octagon
+
+  defp flash_role(:error), do: "alert"
+  defp flash_role(_kind), do: "status"
+
+  defp flash_title(nil, msg, kind) when is_binary(msg) do
+    case String.split(msg, "|", parts: 2) do
+      [title, _body] when title != "" -> title
+      _ -> default_flash_title(kind)
+    end
+  end
+
+  defp flash_title(nil, _msg, kind), do: default_flash_title(kind)
+  defp flash_title(title, _msg, _kind), do: title
+
+  defp flash_message(nil, msg) when is_binary(msg) do
+    case String.split(msg, "|", parts: 2) do
+      [_title, body] -> body
+      _ -> msg
+    end
+  end
+
+  defp flash_message(_title, msg), do: msg
+
+  defp default_flash_title(:info), do: gettext("Heads up")
+  defp default_flash_title(:success), do: gettext("Done")
+  defp default_flash_title(:warning), do: gettext("Action needed")
+  defp default_flash_title(:error), do: gettext("Action failed")
 
   @doc """
   Renders a button with navigation support.

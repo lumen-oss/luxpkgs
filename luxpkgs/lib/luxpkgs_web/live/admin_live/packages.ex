@@ -68,7 +68,7 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
             nil ->
               socket = assign(socket, :undo, nil)
 
-              {:noreply, put_flash(socket, :info, success_message(action, package))}
+              {:noreply, put_flash(socket, :success, success_message(action, package))}
 
             undo ->
               {:noreply, assign(socket, :undo, undo)}
@@ -95,12 +95,14 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
   defp moderate("unfeature", admin, package), do: Packages.unfeature_package(admin, package)
 
   defp success_message("hide", package), do: "Hidden #{package.name}."
-  defp success_message("unhide", package), do: "Unhidden #{package.name}."
+  defp success_message("unhide", package), do: "Package visible|#{package.name} is visible again."
 
   defp success_message("remove", package),
-    do: "Removed #{package.name}. Restore it from the Removed filter."
+    do: "Package removed|#{package.name} is in the Removed filter."
 
-  defp success_message("restore", package), do: "Restored #{package.name}."
+  defp success_message("restore", package),
+    do: "Package restored|#{package.name} is back in the index."
+
   defp success_message("feature", package), do: "Featured #{package.name}."
   defp success_message("unfeature", package), do: "Unfeatured #{package.name}."
 
@@ -108,8 +110,8 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
     %{
       package_id: package.id,
       event: "unhide",
-      button: "Unhide",
-      label: "Hidden #{package.name}."
+      title: "Package hidden",
+      message: "#{package.name} is hidden from the index."
     }
   end
 
@@ -117,8 +119,8 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
     %{
       package_id: package.id,
       event: "unfeature",
-      button: "Unfeature",
-      label: "Featured #{package.name}."
+      title: "Package featured",
+      message: "#{package.name} is now featured."
     }
   end
 
@@ -126,8 +128,8 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
     %{
       package_id: package.id,
       event: "feature",
-      button: "Feature",
-      label: "Unfeatured #{package.name}."
+      title: "Package unfeatured",
+      message: "#{package.name} is no longer featured."
     }
   end
 
@@ -299,30 +301,31 @@ defmodule LuxpkgsWeb.AdminLive.Packages do
       <div
         :if={@undo}
         id="package-undo"
-        phx-hook="UndoToast"
+        phx-hook="CountdownToast"
+        data-dismiss-event="dismiss_undo"
+        data-dismiss-after="8000"
         class="toast toast-bottom toast-end z-50 max-md:bottom-24"
-        role="status"
       >
-        <div class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 pl-4 text-sm shadow-lg">
-          <span>{@undo.label}</span>
-          <button
-            type="button"
-            phx-click={@undo.event}
-            phx-value-id={@undo.package_id}
-            class="btn btn-sm btn-primary"
-            phx-disable-with="Working..."
-          >
-            {@undo.button}
-          </button>
-          <button
-            type="button"
-            phx-click="dismiss_undo"
-            class="btn btn-ghost btn-sm btn-square"
-            aria-label="Dismiss"
-          >
-            <.icon name={:x} type={:outline} class="size-4" />
-          </button>
-        </div>
+        <.toast
+          kind={:primary}
+          icon={:restore}
+          title={@undo.title}
+          message={@undo.message}
+          drain
+          close_click="dismiss_undo"
+        >
+          <:actions>
+            <button
+              type="button"
+              phx-click={@undo.event}
+              phx-value-id={@undo.package_id}
+              class="mt-2 inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded border border-primary/30 bg-primary/10 px-2 text-[11px] font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              phx-disable-with="Working..."
+            >
+              Undo
+            </button>
+          </:actions>
+        </.toast>
       </div>
 
       <div class="space-y-6">
