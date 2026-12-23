@@ -44,6 +44,12 @@ defmodule Luxpkgs.Packages do
     where(query, [p], p.status == :active)
   end
 
+  def count_visible do
+    Package
+    |> visible()
+    |> Repo.aggregate(:count, :id)
+  end
+
   @doc """
   Returns a paginated list of packages using Flop.
 
@@ -53,16 +59,64 @@ defmodule Luxpkgs.Packages do
   def list_packages_paginated(flop_params \\ %{}, opts \\ []) do
     query = if Keyword.get(opts, :include_hidden, false), do: Package, else: visible()
 
-    case query
-         |> preload(:releases)
-         |> Flop.validate_and_run(flop_params, for: Package) do
-      {:ok, {packages, meta}} ->
-        sorted_packages = Enum.map(packages, &sort_releases/1)
-        {:ok, {sorted_packages, meta}}
+    if Map.get(flop_params, :order_by) == [:downloads] do
+      list_packages_by_downloads(query, flop_params)
+    else
+      case query
+           |> preload(:releases)
+           |> Flop.validate_and_run(flop_params, for: Package) do
+        {:ok, {packages, meta}} ->
+          sorted_packages = Enum.map(packages, &sort_releases/1)
+          {:ok, {sorted_packages, meta}}
+
+        error ->
+          error
+      end
+    end
+  end
+
+  defp list_packages_by_downloads(query, flop_params) do
+    pagination_params = Map.merge(flop_params, %{order_by: [:name], order_directions: [:asc]})
+
+    case Flop.validate_and_run(query, pagination_params, for: Package) do
+      {:ok, {_packages, meta}} ->
+        page = meta.current_page || 1
+        page_size = meta.page_size || 12
+
+        packages =
+          query
+          |> apply_download_filters(meta.flop.filters)
+          |> join(:left, [p], r in Luxpkgs.Packages.Release, on: r.package_id == p.id)
+          |> group_by([p], p.id)
+          |> order_by([p, r],
+            desc: fragment("COALESCE(SUM(?), 0)", r.download_count),
+            asc: p.name
+          )
+          |> limit(^page_size)
+          |> offset(^((page - 1) * page_size))
+          |> preload(:releases)
+          |> Repo.all()
+          |> Enum.map(&sort_releases/1)
+
+        {:ok, {packages, meta}}
 
       error ->
         error
     end
+  end
+
+  defp apply_download_filters(query, filters) do
+    Enum.reduce(filters, query, fn
+      %Flop.Filter{field: :user_id, op: :==, value: user_id}, query ->
+        where(query, [p], p.user_id == ^user_id)
+
+      %Flop.Filter{field: :search, op: :ilike, value: value}, query ->
+        pattern = "%#{value}%"
+        where(query, [p], ilike(p.name, ^pattern) or ilike(p.summary, ^pattern))
+
+      _filter, query ->
+        query
+    end)
   end
 
   @doc """
@@ -218,6 +272,19 @@ defmodule Luxpkgs.Packages do
     |> join(:left, [p], r in Luxpkgs.Packages.Release, on: r.package_id == p.id)
     |> group_by([p], p.id)
     |> order_by([p, r], desc: fragment("COALESCE(SUM(?), 0)", r.download_count))
+    |> limit(^limit)
+    |> preload(:releases)
+    |> Repo.all()
+    |> Enum.map(&sort_releases/1)
+  end
+
+  @doc """
+  Returns the most recently uploaded active packages.
+  """
+  def list_recent(limit \\ 5) do
+    Package
+    |> visible()
+    |> order_by([p], desc: p.inserted_at, desc: p.id)
     |> limit(^limit)
     |> preload(:releases)
     |> Repo.all()
@@ -726,6 +793,16 @@ defmodule Luxpkgs.Packages do
     case latest_release(package) do
       nil -> nil
       release -> to_string(release.version)
+    end
+  end
+
+  @doc """
+  Returns the inserted_at date of the highest release that is not yanked, or nil
+  """
+  def latest_release_date(%Package{} = package) do
+    case latest_release(package) do
+      nil -> nil
+      release -> release.inserted_at
     end
   end
 

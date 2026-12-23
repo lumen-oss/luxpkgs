@@ -513,6 +513,92 @@ defmodule LuxpkgsWeb.CoreComponents do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end
 
+  attr :id, :string, required: true, doc: "the id of the command element"
+  attr :label, :string, required: true, doc: "the label above the command"
+  attr :command, :string, required: true, doc: "the command text"
+
+  def command_block(assigns) do
+    ~H"""
+    <div class="min-w-0">
+      <div class="mb-1.5 text-xs font-medium text-base-content/70">{@label}</div>
+      <div class="flex items-center gap-2 rounded-box bg-base-300 py-1 pl-3 pr-1">
+        <code
+          id={@id}
+          data-copy-feedback={"#{@id}-copy-label"}
+          class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap py-2 font-mono text-xs text-base-content sm:text-sm"
+        >{@command}</code>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm min-h-10 min-w-20 shrink-0 gap-1.5 px-2.5 text-xs hover:bg-base-content/20 hover:text-base-content active:bg-base-content/25"
+          phx-click={JS.dispatch("phx:clipcopy", to: "##{@id}")}
+        >
+          <.icon name={:clipboard} type={:outline} class="size-4" />
+          <span id={"#{@id}-copy-label"} aria-live="polite">Copy</span>
+          <span class="sr-only">{@label}</span>
+        </button>
+      </div>
+    </div>
+    """
+  end
+
+  attr :title, :string, required: true
+  attr :subtitle, :string, default: nil
+  attr :back_href, :string, default: nil
+  attr :back_label, :string, default: nil
+
+  def page_header(assigns) do
+    ~H"""
+    <div>
+      <div :if={@back_href} class="mb-4 lg:mb-6">
+        <.link
+          navigate={@back_href}
+          class="text-sm text-base-content/70 hover:text-primary transition-colors"
+        >
+          {@back_label}
+        </.link>
+      </div>
+      <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-base-content mb-3 lg:mb-4">
+        {@title}
+      </h1>
+      <p :if={@subtitle} class="text-base-content/80 text-base lg:text-lg leading-relaxed">
+        {@subtitle}
+      </p>
+    </div>
+    """
+  end
+
+  attr :icon, :atom, required: true
+  attr :title, :string, required: true
+  attr :class, :string, default: "py-12 lg:py-16"
+  slot :inner_block, required: true
+
+  def empty_state(assigns) do
+    ~H"""
+    <div class={["text-center", @class]}>
+      <div class="max-w-md mx-auto">
+        <div class="w-16 h-16 mx-auto mb-4 bg-base-200 border border-base-300 rounded-box flex items-center justify-center">
+          <.icon name={@icon} type={:outline} class="w-8 h-8 text-base-content/70" />
+        </div>
+        <h3 class="text-lg font-semibold text-base-content mb-2">{@title}</h3>
+        {render_slot(@inner_block)}
+      </div>
+    </div>
+    """
+  end
+
+  attr :meta, :map, required: true
+  attr :path, :string, required: true
+
+  def pagination(assigns) do
+    ~H"""
+    <div class="flex justify-center pt-8 border-t border-base-300">
+      <div class="flop-pagination">
+        <Flop.Phoenix.pagination meta={@meta} path={@path} />
+      </div>
+    </div>
+    """
+  end
+
   def footer(assigns) do
     current_year = DateTime.utc_now().year
 

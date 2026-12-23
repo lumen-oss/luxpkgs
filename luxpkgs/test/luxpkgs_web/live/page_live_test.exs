@@ -20,9 +20,44 @@ defmodule LuxpkgsWeb.PageLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/")
 
+    assert view |> element("#most-downloaded") |> render() =~ "popular_package"
+
+    new_packages_html = view |> element("#new-packages") |> render()
+    assert new_packages_html =~ "popular_package"
+    assert new_packages_html =~ "curated_package"
+
     featured_html = view |> element("#featured-packages") |> render()
     assert featured_html =~ "curated_package"
     refute featured_html =~ "popular_package"
+  end
+
+  test "shows the three package boards with links and formatted metrics", %{conn: conn} do
+    scope = user_scope_fixture()
+    package = package_fixture(scope, %{name: "board_package"})
+    release = release_fixture(scope, package)
+    Luxpkgs.Repo.update_all(Luxpkgs.Packages.Release, set: [download_count: 2310])
+
+    {:ok, view, html} = live(conn, ~p"/")
+
+    assert has_element?(view, ~s(#most-downloaded a[href="/package/board_package"]))
+    assert has_element?(view, "#most-downloaded .font-mono")
+
+    most_downloaded_html = view |> element("#most-downloaded") |> render()
+    assert most_downloaded_html =~ ~s(<span class="font-mono">2,310</span>)
+    assert most_downloaded_html =~ "downloads"
+
+    new_packages_html = view |> element("#new-packages") |> render()
+    assert new_packages_html =~ "board_package"
+    assert new_packages_html =~ to_string(release.version)
+    assert new_packages_html =~ "Uploaded just now"
+
+    featured_html = view |> element("#featured-packages") |> render()
+    assert featured_html =~ "board_package"
+    assert featured_html =~ ~s(<span class="font-mono">2,310</span>)
+    assert featured_html =~ "Updated just now"
+
+    assert html =~ "All 1 packages"
+    assert html =~ "Browse by downloads, upload date, or maintainer picks."
   end
 
   test "falls back to popular packages when none are curated", %{conn: conn} do
@@ -35,5 +70,114 @@ defmodule LuxpkgsWeb.PageLiveTest do
 
     featured_html = view |> element("#featured-packages") |> render()
     assert featured_html =~ "popular_package"
+  end
+
+  test "uses one package count across home and index and links Packages in the nav", %{
+    conn: conn
+  } do
+    scope = user_scope_fixture()
+    admin = admin_fixture(%{role: :admin})
+
+    for _ <- 1..21 do
+      package_fixture(scope)
+    end
+
+    hidden = package_fixture(scope)
+    assert {:ok, _} = Packages.hide_package(admin, hidden)
+    assert Packages.count_visible() == 21
+
+    {:ok, home, _html} = live(conn, ~p"/")
+    assert has_element?(home, "#total-packages", "21")
+    assert home |> element("nav") |> render() =~ "Packages"
+
+    {:ok, _index, html} = live(conn, ~p"/packages")
+    assert html =~ "of 21 packages"
+  end
+
+  test "empty package states report the unfiltered package count", %{conn: conn} do
+    scope = user_scope_fixture()
+    package_fixture(scope, %{name: "empty_state_one"})
+    package_fixture(scope, %{name: "empty_state_two"})
+
+    {:ok, _view, html} = live(conn, ~p"/packages?search=no_such_package")
+    assert html =~ "No packages found"
+    assert html =~ "No packages match"
+    assert html =~ "2 packages are available."
+    assert html =~ "View All Packages"
+  end
+
+  test "empty catalog says no packages have been published", %{conn: conn} do
+    {:ok, _view, html} = live(conn, ~p"/packages")
+    assert html =~ "No packages available"
+    assert html =~ "No packages have been published yet."
+    refute html =~ "0 packages are available"
+  end
+
+  test "sorts by most downloads and puts pagination below the results", %{conn: conn} do
+    scope = user_scope_fixture()
+
+    packages =
+      for i <- 1..13 do
+        package_fixture(scope, %{name: "scan_#{String.pad_leading(Integer.to_string(i), 2, "0")}"})
+      end
+
+    [high, mid, low | _] = packages
+
+    high_release =
+      for {package, count} <- [{high, 5}, {mid, 3}, {low, 1}], reduce: nil do
+        acc ->
+          release = release_fixture(scope, package)
+          for _ <- 1..count, do: Packages.increment_release_download_count(release)
+          if package == high, do: release, else: acc
+      end
+
+    {:ok, view, html} = live(conn, ~p"/packages?sort=downloads")
+
+    assert has_element?(view, "select[name='sort'] option[value='downloads'][selected]")
+    assert html =~ Calendar.strftime(high_release.inserted_at, "%b %d, %Y")
+
+    high_pos = :binary.match(html, high.name) |> elem(0)
+    mid_pos = :binary.match(html, mid.name) |> elem(0)
+    low_pos = :binary.match(html, low.name) |> elem(0)
+    assert high_pos < mid_pos
+    assert mid_pos < low_pos
+
+    grid_pos =
+      :binary.match(html, ~s(class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"))
+      |> elem(0)
+
+    pagination_pos = :binary.match(html, "flop-pagination") |> elem(0)
+    assert grid_pos < pagination_pos
+  end
+
+  test "filter changes remove LiveView internal params from the URL", %{conn: conn} do
+    scope = user_scope_fixture()
+    package_fixture(scope, %{name: "clean_url_package"})
+
+    {:ok, view, _html} = live(conn, ~p"/packages")
+
+    render_change(view, "update_filter", %{
+      "_target" => ["search"],
+      "search" => "clean",
+      "sort" => "recent"
+    })
+
+    assert_patch(view, ~p"/packages?search=clean&sort=recent")
+  end
+
+  test "submitting the search form patches the URL without a reload", %{conn: conn} do
+    scope = user_scope_fixture()
+    package_fixture(scope, %{name: "submit_search_pkg"})
+
+    {:ok, view, _html} = live(conn, ~p"/packages")
+
+    view
+    |> form("form[phx-submit='update_filter']", %{
+      "search" => "busted",
+      "sort" => "downloads"
+    })
+    |> render_submit()
+
+    assert_patch(view, ~p"/packages?search=busted&sort=downloads")
   end
 end

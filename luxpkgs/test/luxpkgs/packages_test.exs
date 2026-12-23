@@ -115,6 +115,31 @@ defmodule Luxpkgs.PackagesTest do
       assert length(packages) == 2
       assert meta.total_count == 2
     end
+
+    test "list_packages_paginated/1 sorts by downloads and excludes hidden packages" do
+      scope = user_scope_fixture()
+      low = package_fixture(scope, %{name: "low_package"})
+      high = package_fixture(scope, %{name: "high_package"})
+      mid = package_fixture(scope, %{name: "mid_package"})
+      hidden = package_fixture(scope, %{name: "hidden_package"}) |> set_status!(:hidden)
+
+      for {package, count} <- [{low, 1}, {high, 5}, {mid, 3}, {hidden, 9}] do
+        release = release_fixture(scope, package)
+        for _ <- 1..count, do: Packages.increment_release_download_count(release)
+      end
+
+      assert {:ok, {packages, meta}} = Packages.list_packages_paginated(%{order_by: [:downloads]})
+
+      assert Enum.map(packages, & &1.name) == [
+               "high_package",
+               "mid_package",
+               "low_package"
+             ]
+
+      assert meta.total_count == 3
+      assert meta.page_size == 12
+      assert meta.total_pages == 1
+    end
   end
 
   describe "releases" do
@@ -179,7 +204,7 @@ defmodule Luxpkgs.PackagesTest do
     test "latest_release/1 skips yanked releases" do
       scope = user_scope_fixture()
       package = package_fixture(scope)
-      release_fixture(scope, package, version: "1.0.0")
+      release = release_fixture(scope, package, version: "1.0.0")
 
       release_fixture(scope, package,
         version: "2.0.0",
@@ -189,6 +214,7 @@ defmodule Luxpkgs.PackagesTest do
       package = Packages.get_package!(package.name)
       assert Packages.latest_version(package) == "1.0.0"
       assert Packages.latest_release(package).version == Version.parse!("1.0.0")
+      assert Packages.latest_release_date(package) == release.inserted_at
     end
 
     test "yanked releases stay available by exact version" do
@@ -240,6 +266,15 @@ defmodule Luxpkgs.PackagesTest do
       assert {:ok, {packages, meta}} = Packages.list_packages_paginated(%{})
       assert length(packages) == 1
       assert meta.total_count == 1
+    end
+
+    test "count_visible/0 counts only active packages" do
+      scope = user_scope_fixture()
+      package_fixture(scope)
+      package_fixture(scope) |> set_status!(:hidden)
+      package_fixture(scope) |> set_status!(:removed)
+
+      assert Packages.count_visible() == 1
     end
 
     test "list_packages/3 excludes non-active packages" do

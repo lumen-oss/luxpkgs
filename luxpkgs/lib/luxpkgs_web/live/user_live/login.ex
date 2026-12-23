@@ -60,6 +60,21 @@ defmodule LuxpkgsWeb.UserLive.Login do
               </p>
             </.form>
           </div>
+
+          <div class="space-y-2 rounded-box border border-base-300 bg-base-200/60 p-4 text-sm text-base-content/70">
+            <p>
+              With an account you can publish packages, manage releases and API keys, and edit your profile.
+            </p>
+            <p>
+              Before you approve, your provider will show the permissions Luxpkgs asks for. If it does not share a public email, we will ask for one to finish signup.
+            </p>
+            <p>
+              After signup, you will set up an authenticator app and receive backup codes. Keep the codes safe; if you lose both the app and the codes, account recovery is not available yet.
+            </p>
+            <%!-- TODO(NTBBloodbath): add a support email address for recovery once infrastructure exists.
+                  So losing the authenticator and backup codes does not lock out an account, and we can help
+                  the user to recover it. --%>
+          </div>
         </div>
       </div>
     </Layouts.app>

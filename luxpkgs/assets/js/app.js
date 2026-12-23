@@ -82,12 +82,47 @@ if (process.env.NODE_ENV === "development") {
   })
 }
 
-window.addEventListener("phx:clipcopy", (event) => {
-  if ("clipboard" in navigator) {
-    const text = event.target.textContent;
-    navigator.clipboard.writeText(text);
-  } else {
-    alert("Sorry, your browser does not support clipboard copy.");
+const copyFeedbackTimers = new WeakMap();
+
+const setCopyFeedback = (source, state) => {
+  const feedbackId = source.dataset.copyFeedback;
+  const label = feedbackId && document.getElementById(feedbackId);
+
+  if (!label) return;
+
+  if (!label.dataset.defaultLabel) label.dataset.defaultLabel = label.textContent;
+  clearTimeout(copyFeedbackTimers.get(label));
+  label.dataset.copyState = state;
+  label.textContent =
+    state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : label.dataset.defaultLabel;
+
+  if (state !== "idle") {
+    copyFeedbackTimers.set(
+      label,
+      setTimeout(() => setCopyFeedback(source, "idle"), 1500)
+    );
+  }
+};
+
+const selectCopySource = (source) => {
+  const selection = window.getSelection();
+  if (!selection) return;
+
+  const range = document.createRange();
+  range.selectNodeContents(source);
+  selection.removeAllRanges();
+  selection.addRange(range);
+};
+
+window.addEventListener("phx:clipcopy", async (event) => {
+  const source = event.target;
+
+  try {
+    await navigator.clipboard.writeText(source.textContent);
+    setCopyFeedback(source, "copied");
+  } catch {
+    selectCopySource(source);
+    setCopyFeedback(source, "failed");
   }
 });
 

@@ -13,6 +13,16 @@ defmodule LuxpkgsWeb.UserLive.LoginTest do
       assert html =~ "AT Protocol"
       assert html =~ ~s(id="atproto-login")
       assert html =~ ~s(name="handle")
+
+      assert html =~
+               "With an account you can publish packages, manage releases and API keys, and edit your profile."
+
+      assert html =~ "your provider will show the permissions Luxpkgs asks for"
+      assert html =~ "does not share a public email"
+      assert html =~ "set up an authenticator app"
+      assert html =~ "receive backup codes"
+      assert html =~ "account recovery is not available yet"
+      refute html =~ "contact an administrator"
     end
   end
 

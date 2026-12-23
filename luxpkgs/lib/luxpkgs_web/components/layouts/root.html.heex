@@ -27,8 +27,21 @@
       })();
     </script>
     {Application.get_env(:live_debugger, :live_debugger_tags)}
+    <noscript>
+      <style>
+        body > :not(noscript) { display: none; }
+      </style>
+    </noscript>
   </head>
   <body class="bg-base-100 antialiased">
+    <noscript>
+      <div class="border-b border-warning/40 bg-warning/10 px-4 py-2 text-center text-sm text-base-content">
+        JavaScript is off. Luxpkgs needs JavaScript to run. <a
+          href={~p"/javascript-required"}
+          class="link font-semibold"
+        >See what needs JavaScript</a>.
+      </div>
+    </noscript>
     {@inner_content}
   </body>
 </html>
