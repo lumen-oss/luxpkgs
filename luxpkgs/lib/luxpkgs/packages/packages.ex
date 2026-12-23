@@ -9,6 +9,7 @@ defmodule Luxpkgs.Packages do
   alias Luxpkgs.Admin.Admin
   alias Luxpkgs.Admin.Permissions
   alias Luxpkgs.Audit
+  alias Luxpkgs.Manifests
   alias Luxpkgs.Repo
 
   alias Luxpkgs.Packages.DependencyGraph
@@ -583,6 +584,7 @@ defmodule Luxpkgs.Packages do
         Audit.broadcast(event)
         Cachex.clear(:search_cache)
         DependencyGraph.invalidate()
+        Manifests.rebuild()
         {:ok, package}
 
       {:error, _step, reason, _changes} ->
@@ -640,13 +642,17 @@ defmodule Luxpkgs.Packages do
       if package.status == status do
         {:ok, package}
       else
-        moderate_package(
-          admin,
-          package,
-          action,
-          put_moderation_note(%{status: status}, attrs),
-          %{"from" => to_string(package.status), "to" => to_string(status)}
-        )
+        with {:ok, package} <-
+               moderate_package(
+                 admin,
+                 package,
+                 action,
+                 put_moderation_note(%{status: status}, attrs),
+                 %{"from" => to_string(package.status), "to" => to_string(status)}
+               ) do
+          Manifests.rebuild()
+          {:ok, package}
+        end
       end
     else
       {:error, :insufficient_permissions}
@@ -840,6 +846,14 @@ defmodule Luxpkgs.Packages do
     |> Repo.one()
   end
 
+  def get_public_release_by_rockspec_path(rockspec_path) when is_binary(rockspec_path) do
+    Release
+    |> join(:inner, [r], p in Package, on: p.id == r.package_id)
+    |> where([r, p], r.rockspec_path == ^rockspec_path and p.status == :active)
+    |> select([r], %{id: r.id, rockspec_path: r.rockspec_path})
+    |> Repo.one()
+  end
+
   def get_release_by_package_and_version(%Package{} = package, version) do
     Release
     |> where(package_id: ^package.id, version: ^version)
@@ -893,6 +907,7 @@ defmodule Luxpkgs.Packages do
           {:ok, %{release: release, audit: event}} ->
             Audit.broadcast(event)
             DependencyGraph.invalidate()
+            Manifests.rebuild()
             broadcast(scope, {:updated, release})
             {:ok, release}
 
@@ -978,6 +993,7 @@ defmodule Luxpkgs.Packages do
         {:ok, %{release: release, audit: event}} ->
           Audit.broadcast(event)
           DependencyGraph.invalidate()
+          Manifests.rebuild()
           broadcast(scope, {:created, release})
           {:ok, release}
 
@@ -998,7 +1014,10 @@ defmodule Luxpkgs.Packages do
     {:error, :insufficient_permissions}
   end
 
-  def increment_release_download_count(%Release{id: id}) do
+  def increment_release_download_count(%Release{id: id}),
+    do: increment_release_download_count(id)
+
+  def increment_release_download_count(id) when is_integer(id) do
     Release
     |> where([r], r.id == ^id)
     |> Repo.update_all(inc: [download_count: 1])

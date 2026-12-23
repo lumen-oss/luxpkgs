@@ -152,27 +152,42 @@ defmodule LuxpkgsWeb.ReleaseController do
 
   def show(conn, %{"id" => id}) do
     case Packages.get_public_release(id) do
-      %Release{rockspec_path: rockspec_path} = release
+      %Release{id: release_id, rockspec_path: rockspec_path}
       when is_binary(rockspec_path) ->
-        safe_rockspec_path = Path.basename(rockspec_path)
-
-        full_file_path =
-          Application.get_env(:luxpkgs, :rockspec_storage)
-          |> Path.join("/#{safe_rockspec_path}")
-          |> Path.expand()
-
-        Packages.increment_release_download_count(release)
-
-        conn
-        |> put_resp_header(
-          "content-disposition",
-          "attachment; filename=\"#{release.rockspec_path}\""
-        )
-        |> put_resp_content_type(MIME.from_path(full_file_path) || "application/octet-stream")
-        |> send_file(200, full_file_path)
+        send_rockspec(conn, release_id, rockspec_path)
 
       _ ->
         {:error, :not_found}
     end
+  end
+
+  def rockspec(conn, %{"filename" => filename}) do
+    if String.ends_with?(filename, ".rockspec") and filename == Path.basename(filename) do
+      case Packages.get_public_release_by_rockspec_path(filename) do
+        %{id: id, rockspec_path: rockspec_path} -> send_rockspec(conn, id, rockspec_path)
+        nil -> send_resp(conn, :not_found, "")
+      end
+    else
+      raise Phoenix.Router.NoRouteError, conn: conn, router: LuxpkgsWeb.Router
+    end
+  end
+
+  defp send_rockspec(conn, release_id, rockspec_path) do
+    safe_rockspec_path = Path.basename(rockspec_path)
+
+    full_file_path =
+      Application.get_env(:luxpkgs, :rockspec_storage)
+      |> Path.join("/#{safe_rockspec_path}")
+      |> Path.expand()
+
+    Packages.increment_release_download_count(release_id)
+
+    conn
+    |> put_resp_header(
+      "content-disposition",
+      "attachment; filename=\"#{safe_rockspec_path}\""
+    )
+    |> put_resp_content_type(MIME.from_path(full_file_path) || "application/octet-stream")
+    |> send_file(200, full_file_path)
   end
 end

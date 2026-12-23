@@ -1,6 +1,7 @@
 defmodule LuxpkgsWeb.LuaRocksApiController do
   use LuxpkgsWeb, :controller
 
+  alias Luxpkgs.Manifests
   alias Luxpkgs.Packages
   alias Luxpkgs.Packages.Package
   alias Luxpkgs.Accounts
@@ -224,8 +225,12 @@ defmodule LuxpkgsWeb.LuaRocksApiController do
     case result do
       {:ok, %{package: package, release: release, is_new: is_new}} ->
         case store_rockspec_file(spec, rockspec_text) do
-          :ok -> {:ok, package, release, is_new}
-          {:error, reason} -> {:error, reason}
+          :ok ->
+            Manifests.rebuild()
+            {:ok, package, release, is_new}
+
+          {:error, reason} ->
+            {:error, reason}
         end
 
       {:error, :release, %Ecto.Changeset{} = changeset, _} ->
