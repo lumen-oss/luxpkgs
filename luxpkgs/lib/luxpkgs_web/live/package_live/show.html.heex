@@ -61,10 +61,10 @@
                 {@package.summary || "No description available"}
               </p>
 
-              <% homepage = safe_url(@metadata["homepage"]) %>
-              <% issues = safe_url(@metadata["issues_url"]) %>
+              <% homepage = Metadata.url(@metadata["homepage"]) %>
+              <% issues = Metadata.url(@metadata["issues_url"]) %>
               <% license = bounded_string(@metadata["license"], 80) %>
-              <% labels = labels(@metadata) %>
+              <% labels = Metadata.labels(@metadata) %>
 
               <div
                 :if={homepage || issues || labels != []}
@@ -287,9 +287,9 @@
                 Package Overview
               </h3>
               <div class="space-y-3 lg:space-y-4">
-                <% lua = lua_requirement(@metadata) %>
-                <% platforms = platforms(@metadata) %>
-                <% build = build_label(@metadata["build_type"]) %>
+                <% lua = Metadata.lua(@metadata) %>
+                <% platforms = Metadata.platforms(@metadata) %>
+                <% build = Metadata.build(@metadata) %>
                 <div class="flex justify-between items-center">
                   <span class="text-sm lg:text-base text-base-content/70">Total Downloads</span>
                   <span class="font-semibold text-base lg:text-lg text-base-content">
